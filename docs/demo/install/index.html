@@ -1,0 +1,244 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta name="robots" content="noindex">
+  <title>Демонстрация модульной установки · МЕДВЕДЬ</title>
+  <link rel="icon" href="../../assets/brand-icon.png">
+  <link rel="stylesheet" href="install.css">
+  <link rel="stylesheet" href="../../assets/cookie-notice.css">
+  <script src="../../assets/cookie-notice.js" defer></script>
+</head>
+<body>
+  <nav class="site-context" aria-label="Демонстрация установки">
+    <a href="../index.html">← Веб-демо Центра управления</a>
+    <span>Демо модульной установки</span>
+  </nav>
+  <header class="bar">
+    <div class="barinner">
+      <div class="brand" role="img" aria-label="Медведь — Центр управления"><svg class="medved-symbol" width="60" height="60" viewBox="86 106 1080 1080" aria-hidden="true">
+      <image class="ring-paw" href="../../assets/medved-emblem.png" width="1254" height="1254"/>
+    </svg>
+    <svg class="medved-lettering" width="173" height="51" viewBox="695 160 1440 420" aria-hidden="true">
+      <defs><image id="logo-source" href="../../assets/medved-logo.png" width="2172" height="724"/>
+        <clipPath id="medvedWordmarkTop"><rect x="695" y="160" width="1440" height="269"/></clipPath>
+        <clipPath id="medvedWordmarkBottom"><rect x="695" y="429" width="1440" height="151"/></clipPath>
+        <filter id="medvedWordmarkInk" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
+          <feFlood flood-color="#292724"/>
+          <feComposite in2="SourceAlpha" operator="in"/>
+        </filter>
+      </defs>
+      <g clip-path="url(#medvedWordmarkTop)"><use class="medved-wordmark" href="#logo-source"/></g>
+      <g clip-path="url(#medvedWordmarkBottom)"><use href="#logo-source"/></g>
+    </svg></div>
+      <div id="steps"></div>
+      <div class="tools">
+        <button data-act="theme" id="theme"></button>
+        <button data-act="scenarios" id="demo"></button>
+      </div>
+    </div>
+  </header>
+  <main id="stage" tabindex="-1"></main>
+  <footer>
+    <div><i></i>Модульная установка</div><span>Устройства, размеры и загрузки приведены для примера. Все действия выполняются в браузере.</span>
+  </footer>
+  <dialog id="modal" aria-labelledby="modalName"></dialog>
+  <div id="notice" role="status" aria-live="polite"></div>
+  <template id="nav-keyboard"><svg aria-hidden="true" focusable="false" viewBox="0 0 32 24">
+          <rect x="1.75" y="5" width="28.5" height="14.5" rx="2.5"/><path d="M23 5.5V19M5.5 9h1m3 0h1m3 0h1m3 0h1m-13 3.5h1m3 0h1m3 0h1m3 0h1M8 16h10m8-7h1m-1 3.5h1m-1 3.5h1"/>
+        </svg></template>
+<template id="nav-mouse"><svg aria-hidden="true" focusable="false" viewBox="0 0 32 24">
+          <rect x="9.5" y="1.5" width="13" height="21" rx="6.5"/><path d="M16 2v3m0 1.5v3"/>
+        </svg></template>
+<template id="nav-headphones"><svg aria-hidden="true" focusable="false" viewBox="0 0 32 24">
+          <path d="M6.5 15v-2.7a9.5 9.5 0 0 1 19 0V15"/><rect x="5.75" y="12" width="5.75" height="9.25" rx="2.25"/><rect x="20.5" y="12" width="5.75" height="9.25" rx="2.25"/>
+        </svg></template>
+<template id="nav-trofeo"><svg aria-hidden="true" focusable="false" viewBox="0 0 32 24">
+          <rect x="1.5" y="5" width="29" height="14" rx="2.5"/><path d="M5 13h4l2-4 3 6 2-3h4m4-3h3m-3 3h3m-3 3h3"/>
+        </svg></template>
+  <template id="kb"><svg class="keyboard-device-kd" viewBox="0 0 720 270" role="img" aria-label="Контур клавиатуры KD87A">
+            <rect class="keyboard-device-shell" x="2" y="2" width="716" height="266" rx="15"/>
+            <rect class="keyboard-device-rim" x="8" y="8" width="704" height="254" rx="11"/>
+            <rect class="keyboard-device-cap" x="22" y="15" width="33" height="35" rx="4"/>
+            <rect class="keyboard-device-cap" x="87" y="15" width="33" height="35" rx="4"/>
+            <rect class="keyboard-device-cap" x="124" y="15" width="33" height="35" rx="4"/>
+            <rect class="keyboard-device-cap" x="161" y="15" width="33" height="35" rx="4"/>
+            <rect class="keyboard-device-cap" x="198" y="15" width="33" height="35" rx="4"/>
+            <rect class="keyboard-device-cap" x="255" y="15" width="33" height="35" rx="4"/>
+            <rect class="keyboard-device-cap" x="292" y="15" width="33" height="35" rx="4"/>
+            <rect class="keyboard-device-cap" x="329" y="15" width="33" height="35" rx="4"/>
+            <rect class="keyboard-device-cap" x="366" y="15" width="33" height="35" rx="4"/>
+            <rect class="keyboard-device-cap" x="423" y="15" width="33" height="35" rx="4"/>
+            <rect class="keyboard-device-cap" x="460" y="15" width="33" height="35" rx="4"/>
+            <rect class="keyboard-device-cap" x="497" y="15" width="33" height="35" rx="4"/>
+            <rect class="keyboard-device-cap" x="534" y="15" width="33" height="35" rx="4"/>
+            <rect class="keyboard-device-cap" x="22" y="56" width="33" height="35" rx="4"/>
+            <rect class="keyboard-device-cap" x="59" y="56" width="33" height="35" rx="4"/>
+            <rect class="keyboard-device-cap" x="96" y="56" width="33" height="35" rx="4"/>
+            <rect class="keyboard-device-cap" x="133" y="56" width="33" height="35" rx="4"/>
+            <rect class="keyboard-device-cap" x="170" y="56" width="33" height="35" rx="4"/>
+            <rect class="keyboard-device-cap" x="207" y="56" width="33" height="35" rx="4"/>
+            <rect class="keyboard-device-cap" x="244" y="56" width="33" height="35" rx="4"/>
+            <rect class="keyboard-device-cap" x="281" y="56" width="33" height="35" rx="4"/>
+            <rect class="keyboard-device-cap" x="318" y="56" width="33" height="35" rx="4"/>
+            <rect class="keyboard-device-cap" x="355" y="56" width="33" height="35" rx="4"/>
+            <rect class="keyboard-device-cap" x="392" y="56" width="33" height="35" rx="4"/>
+            <rect class="keyboard-device-cap" x="429" y="56" width="33" height="35" rx="4"/>
+            <rect class="keyboard-device-cap" x="466" y="56" width="33" height="35" rx="4"/>
+            <rect class="keyboard-device-cap" x="503" y="56" width="70" height="35" rx="4"/>
+            <rect class="keyboard-device-cap" x="22" y="97" width="51" height="35" rx="4"/>
+            <rect class="keyboard-device-cap" x="77" y="97" width="33" height="35" rx="4"/>
+            <rect class="keyboard-device-cap" x="114" y="97" width="33" height="35" rx="4"/>
+            <rect class="keyboard-device-cap" x="151" y="97" width="33" height="35" rx="4"/>
+            <rect class="keyboard-device-cap" x="188" y="97" width="33" height="35" rx="4"/>
+            <rect class="keyboard-device-cap" x="225" y="97" width="33" height="35" rx="4"/>
+            <rect class="keyboard-device-cap" x="262" y="97" width="33" height="35" rx="4"/>
+            <rect class="keyboard-device-cap" x="299" y="97" width="33" height="35" rx="4"/>
+            <rect class="keyboard-device-cap" x="336" y="97" width="33" height="35" rx="4"/>
+            <rect class="keyboard-device-cap" x="373" y="97" width="33" height="35" rx="4"/>
+            <rect class="keyboard-device-cap" x="410" y="97" width="33" height="35" rx="4"/>
+            <rect class="keyboard-device-cap" x="447" y="97" width="33" height="35" rx="4"/>
+            <rect class="keyboard-device-cap" x="484" y="97" width="33" height="35" rx="4"/>
+            <rect class="keyboard-device-cap" x="521" y="97" width="51" height="35" rx="4"/>
+            <rect class="keyboard-device-cap" x="22" y="138" width="61" height="35" rx="4"/>
+            <rect class="keyboard-device-cap" x="87" y="138" width="33" height="35" rx="4"/>
+            <rect class="keyboard-device-cap" x="124" y="138" width="33" height="35" rx="4"/>
+            <rect class="keyboard-device-cap" x="161" y="138" width="33" height="35" rx="4"/>
+            <rect class="keyboard-device-cap" x="198" y="138" width="33" height="35" rx="4"/>
+            <rect class="keyboard-device-cap" x="235" y="138" width="33" height="35" rx="4"/>
+            <rect class="keyboard-device-cap" x="272" y="138" width="33" height="35" rx="4"/>
+            <rect class="keyboard-device-cap" x="309" y="138" width="33" height="35" rx="4"/>
+            <rect class="keyboard-device-cap" x="346" y="138" width="33" height="35" rx="4"/>
+            <rect class="keyboard-device-cap" x="383" y="138" width="33" height="35" rx="4"/>
+            <rect class="keyboard-device-cap" x="420" y="138" width="33" height="35" rx="4"/>
+            <rect class="keyboard-device-cap" x="457" y="138" width="33" height="35" rx="4"/>
+            <rect class="keyboard-device-cap" x="494" y="138" width="79" height="35" rx="4"/>
+            <rect class="keyboard-device-cap" x="22" y="179" width="79" height="35" rx="4"/>
+            <rect class="keyboard-device-cap" x="105" y="179" width="33" height="35" rx="4"/>
+            <rect class="keyboard-device-cap" x="142" y="179" width="33" height="35" rx="4"/>
+            <rect class="keyboard-device-cap" x="179" y="179" width="33" height="35" rx="4"/>
+            <rect class="keyboard-device-cap" x="216" y="179" width="33" height="35" rx="4"/>
+            <rect class="keyboard-device-cap" x="253" y="179" width="33" height="35" rx="4"/>
+            <rect class="keyboard-device-cap" x="290" y="179" width="33" height="35" rx="4"/>
+            <rect class="keyboard-device-cap" x="327" y="179" width="33" height="35" rx="4"/>
+            <rect class="keyboard-device-cap" x="364" y="179" width="33" height="35" rx="4"/>
+            <rect class="keyboard-device-cap" x="401" y="179" width="33" height="35" rx="4"/>
+            <rect class="keyboard-device-cap" x="438" y="179" width="33" height="35" rx="4"/>
+            <rect class="keyboard-device-cap" x="475" y="179" width="98" height="35" rx="4"/>
+            <rect class="keyboard-device-cap" x="22" y="220" width="42" height="35" rx="4"/>
+            <rect class="keyboard-device-cap" x="68" y="220" width="42" height="35" rx="4"/>
+            <rect class="keyboard-device-cap" x="114" y="220" width="42" height="35" rx="4"/>
+            <rect class="keyboard-device-cap" x="160" y="220" width="229" height="35" rx="4"/>
+            <rect class="keyboard-device-cap" x="393" y="220" width="42" height="35" rx="4"/>
+            <rect class="keyboard-device-cap" x="439" y="220" width="42" height="35" rx="4"/>
+            <rect class="keyboard-device-cap" x="485" y="220" width="42" height="35" rx="4"/>
+            <rect class="keyboard-device-cap" x="531" y="220" width="42" height="35" rx="4"/>
+            <rect class="keyboard-device-cap" x="587" y="56" width="33" height="35" rx="4"/>
+            <rect class="keyboard-device-cap" x="624" y="56" width="33" height="35" rx="4"/>
+            <rect class="keyboard-device-cap" x="661" y="56" width="33" height="35" rx="4"/>
+            <rect class="keyboard-device-cap" x="587" y="97" width="33" height="35" rx="4"/>
+            <rect class="keyboard-device-cap" x="624" y="97" width="33" height="35" rx="4"/>
+            <rect class="keyboard-device-cap" x="661" y="97" width="33" height="35" rx="4"/>
+            <rect class="keyboard-device-cap" x="587" y="220" width="33" height="35" rx="4"/>
+            <rect class="keyboard-device-cap" x="624" y="220" width="33" height="35" rx="4"/>
+            <rect class="keyboard-device-cap" x="661" y="220" width="33" height="35" rx="4"/>
+            <rect class="keyboard-device-cap" x="624" y="179" width="33" height="35" rx="4"/>
+            <circle class="keyboard-device-knob" cx="605" cy="32.5" r="17.5"/>
+            <path class="keyboard-device-marks" d="M596 26v13m4-16v19m5-20v21m5-20v19m4-16v13"/>
+            <rect class="keyboard-device-lcd" x="628" y="15" width="70" height="35" rx="4"/>
+            <path class="keyboard-device-marks" d="M637 25h19m11 14h21m-21 4h21"/>
+          </svg><svg class="keyboard-device-num" viewBox="0 0 170 270" role="img" aria-label="Контур цифрового блока NumPad">
+            <rect class="keyboard-device-shell" x="2" y="2" width="166" height="266" rx="14"/>
+            <rect class="keyboard-device-rim" x="6" y="6" width="158" height="258" rx="10"/>
+            <rect class="keyboard-device-cap" x="10" y="10" width="33" height="38.33" rx="4"/>
+            <rect class="keyboard-device-cap" x="48.5" y="10" width="33" height="38.33" rx="4"/>
+            <rect class="keyboard-device-cap" x="87" y="10" width="33" height="38.33" rx="4"/>
+            <rect class="keyboard-device-cap" x="125.5" y="10" width="33" height="38.33" rx="4"/>
+            <rect class="keyboard-device-cap" x="10" y="52.33" width="33" height="38.33" rx="4"/>
+            <rect class="keyboard-device-cap" x="48.5" y="52.33" width="33" height="38.33" rx="4"/>
+            <rect class="keyboard-device-cap" x="87" y="52.33" width="33" height="38.33" rx="4"/>
+            <rect class="keyboard-device-cap" x="125.5" y="52.33" width="33" height="38.33" rx="4"/>
+            <rect class="keyboard-device-cap" x="10" y="94.67" width="33" height="38.33" rx="4"/>
+            <rect class="keyboard-device-cap" x="48.5" y="94.67" width="33" height="38.33" rx="4"/>
+            <rect class="keyboard-device-cap" x="87" y="94.67" width="33" height="38.33" rx="4"/>
+            <rect class="keyboard-device-cap" x="125.5" y="94.67" width="33" height="80.67" rx="4"/>
+            <rect class="keyboard-device-cap" x="10" y="137" width="33" height="38.33" rx="4"/>
+            <rect class="keyboard-device-cap" x="48.5" y="137" width="33" height="38.33" rx="4"/>
+            <rect class="keyboard-device-cap" x="87" y="137" width="33" height="38.33" rx="4"/>
+            <rect class="keyboard-device-cap" x="10" y="179.33" width="33" height="38.33" rx="4"/>
+            <rect class="keyboard-device-cap" x="48.5" y="179.33" width="33" height="38.33" rx="4"/>
+            <rect class="keyboard-device-cap" x="87" y="179.33" width="33" height="38.33" rx="4"/>
+            <rect class="keyboard-device-cap" x="125.5" y="179.33" width="33" height="80.67" rx="4"/>
+            <rect class="keyboard-device-cap" x="10" y="221.67" width="73" height="38.33" rx="4"/>
+            <rect class="keyboard-device-cap" x="87" y="221.67" width="33" height="38.33" rx="4"/>
+            <path class="keyboard-device-marks" d="M23 23l8 6-8 6Zm39 0-7 6 7 6m5-12v12m26-12 7 6-7 6m11-12v12m27-9h4l4-4v12l-4-4h-4Zm13-5 5 6m0-6-5 6"/>
+          </svg></template>
+  <template id="g502"><svg viewBox="129 4 185 298" aria-hidden="true"><g transform="matrix(.62 0 0 .62 128 -24)" stroke-linejoin="round" stroke="currentColor" stroke-width="3.2" fill="none"><path fill="var(--shell)" stroke-width="4" d="M22 365 Q19 331 25 291 Q27 273 45 259 L44 231 49 222 49 208 56 203 48 186 75 102 145 66 144 101 184 102 180 59 Q216 78 244 101 Q265 125 269 174 L274 325 278 371 269 394 Q276 409 270 428 Q254 473 212 499 Q193 509 178 509 Q166 498 155 510 Q111 500 96 483 L51 400 Q36 378 22 370 Z"/><path d="M84 99 145 67 Q139 163 151 285 L86 317 78 253 Z"/><path d="M182 61 Q225 83 243 102 Q257 166 257 288 L193 270 189 133 Z"/><path d="M76 102 83 100 79 174 55 169 Z M56 183 78 178 77 251 69 258 Z"/><path d="M144 102 184 103 193 289 153 307 Q143 241 144 102 Z"/><path d="M152 146 Q152 132 163 131 L174 132 Q183 135 183 146 L184 194 Q183 208 175 209 L162 209 Q152 208 152 198 Z"/><path d="M154 220 184 220 183 247 156 247 Z M157 255 185 255 185 281 161 290 Z"/><path d="M69 331 149 291 153 310 193 294 248 305 245 364 271 393 M63 338 Q68 387 105 410 Q137 429 156 432 Q171 435 172 451 L177 503"/><path d="M47 227 52 222 61 298 55 302 Z M55 311 60 308 71 372 65 367 Z"/><path stroke-width="2.4" d="M158 138h18m-18 8h18m-18 8h18m-18 8h18m-18 8h18m-18 8h18m-18 8h18m-18 8h18 M167 236h6"/></g></svg></template>
+  <template id="audio"><svg viewBox="108 -1 279 271" role="img" aria-label="Контур гарнитуры HS5 v2, вид в три четверти">
+          <defs>
+            <linearGradient id="hs5-guide-shell" x2="1" y2="1">
+              <stop offset="0" class="hs5-shell-light"/>
+              <stop offset=".62" class="hs5-shell-mid"/>
+              <stop offset="1" class="hs5-shell-dark"/>
+            </linearGradient>
+            <linearGradient id="hs5-guide-metal" x2="1" y2="1">
+              <stop offset="0" class="hs5-metal-light"/>
+              <stop offset="1" class="hs5-metal-dark"/>
+            </linearGradient>
+          </defs>
+          <ellipse cx="246" cy="252" rx="103" ry="8" class="hs5-portrait-shadow"/>
+          <g stroke-linecap="round" stroke-linejoin="round">
+            <path class="hs5-portrait-shell" d="M150 98C151 60 167 30 196 17C214 8 234 5 248 9C270 13 287 27 298 48C306 63 310 81 310 98L279 98C278 76 268 53 255 42C242 30 225 30 212 36C193 46 184 68 181 98Z"/>
+            <path class="hs5-portrait-pad" d="M181 98C182 59 203 27 230 22C254 17 274 34 286 57C293 70 297 83 297 98H279C278 76 268 53 255 42C242 30 225 30 212 36C193 46 184 68 181 98Z"/>
+            <path class="hs5-portrait-detail" d="M155 85C160 55 175 32 199 21C215 14 228 12 241 13M188 77C198 45 212 29 234 27C255 25 275 45 286 71"/>
+            <path class="hs5-portrait-shell" d="M150 95L182 95L181 119C181 128 175 134 165 136C155 137 149 130 149 121ZM279 97H310L309 114C307 123 303 129 295 130C286 131 279 125 278 116Z"/>
+            <path class="hs5-portrait-detail" d="M155 105L155 117M159 109L159 123M163 114L163 121M285 108h2M297 108h2"/>
+            <path class="hs5-portrait-detail" d="M162 130C158 138 142 136 142 143C143 150 157 145 162 142M294 127L295 144M302 127C301 135 306 140 306 150"/>
+            <path class="hs5-portrait-shell" d="M246 132C258 118 278 118 290 129C304 142 311 164 309 182C308 203 298 222 282 232C270 240 252 239 242 229C229 215 225 192 229 166C231 152 238 140 246 132Z"/>
+            <path class="hs5-portrait-pad" d="M239 138C252 120 271 119 284 130C297 143 301 162 298 183C296 204 286 224 270 231C257 236 245 231 238 220C228 203 226 179 231 160C233 151 236 142 239 138Z"/>
+            <path class="hs5-portrait-inner" d="M248 150C255 144 267 144 274 151C282 161 284 173 280 187C277 203 269 211 260 209C251 206 246 199 243 186C240 171 242 157 248 150Z"/>
+            <path class="hs5-portrait-detail" d="M283 136C293 153 296 176 289 194C285 207 280 216 271 222M249 153C245 162 243 173 246 182"/>
+            <path class="hs5-portrait-shell" d="M282 217C291 227 304 234 321 237L339 240C344 242 353 247 354 252C355 255 351 255 347 254L322 250C304 247 288 242 276 230Z"/>
+            <path class="hs5-portrait-detail" d="M319 238L317 248M333 244L337 249M337 244L342 250M341 246L346 251"/>
+            <path class="hs5-portrait-shell" d="M155 158C165 146 181 130 198 126C216 122 232 131 244 147C259 165 265 186 264 207C262 229 249 244 232 247C211 252 187 244 172 230C158 216 149 196 148 179C147 172 149 164 155 158Z"/>
+            <path class="hs5-portrait-pad" d="M169 148C180 138 191 130 204 130C223 130 240 146 250 167C260 190 259 213 249 230C245 238 238 243 230 245C243 231 243 211 237 190C230 170 215 154 200 148C189 143 178 143 169 148Z"/>
+            <path class="hs5-portrait-shell" d="M155 163C162 152 174 148 187 149C205 151 222 166 232 184C243 203 244 222 236 235C229 246 215 248 203 244C184 240 166 224 156 206C148 190 147 173 155 163Z"/>
+            <path class="hs5-portrait-trim" d="M168 151C189 139 214 154 230 178C245 202 250 221 239 237"/>
+            <path class="hs5-portrait-metal" d="M163 134L171 133L169 156C183 160 198 173 215 191C219 195 219 199 215 202C212 205 208 204 205 201C192 185 178 169 163 166C153 164 152 176 158 188C160 192 164 198 165 201L163 205C157 201 152 193 149 185C144 172 147 161 155 157L161 154Z"/>
+            <path class="hs5-portrait-detail" d="M167 161C183 165 196 180 208 194M288 130C303 139 310 155 310 170"/>
+            <path class="hs5-portrait-trim" d="M306 165L310 167M307 171L310 172M307 176L310 177M307 181L309 182"/>
+          </g>
+        </svg></template>
+  <template id="display"><svg viewBox="0 0 944 368.5" aria-hidden="true">
+          <defs>
+            <linearGradient id="tp-end" x1="0" x2="1">
+              <stop stop-color="currentColor" stop-opacity=".04"/>
+              <stop offset=".18" stop-color="currentColor" stop-opacity=".34"/>
+              <stop offset=".46" stop-color="currentColor" stop-opacity=".11"/>
+              <stop offset="1" stop-color="currentColor" stop-opacity=".02"/>
+            </linearGradient>
+            <linearGradient id="tp-reflection" x1="0" y1="0" x2=".8" y2="1">
+              <stop stop-color="currentColor" stop-opacity=".09"/>
+              <stop offset=".63" stop-color="currentColor" stop-opacity="0"/>
+            </linearGradient>
+          </defs>
+          <g stroke="currentColor" stroke-width="1.25" stroke-linejoin="round">
+            <rect class="tp-housing" x="4" y="4" width="936" height="360.5" rx="9"/>
+            <g stroke="none" fill="url(#tp-end)">
+              <path d="M5 13Q5 5 13 5H40V363.5H13Q5 363.5 5 355.5Z"/>
+              <path transform="translate(944 0) scale(-1 1)" d="M5 13Q5 5 13 5H40V363.5H13Q5 363.5 5 355.5Z"/>
+            </g>
+            <path class="tp-trim" fill="none" d="M4 20Q9 15 16 15H928Q935 15 940 20M4 348.5Q9 353.5 16 353.5H928Q935 353.5 940 348.5
+              M40 4V364.5M904 4V364.5M4 24Q10 19 17 19H927Q934 19 940 24M4 344.5Q10 349.5 17 349.5H927Q934 349.5 940 344.5"/>
+            <rect class="tp-trim" fill="none" x="53" y="26" width="838" height="316.5" rx="1"/>
+            <path class="tp-trim" fill="currentColor" fill-opacity=".09" d="M53 26L71 33.875V334.625L53 342.5ZM891 26L873 33.875V334.625L891 342.5Z"/>
+            <path fill="currentColor" fill-opacity=".17" stroke="none" d="M53 342.5L71 334.625H873L891 342.5Z"/>
+            <rect class="tp-glass" x="71" y="33.875" width="802" height="300.75"/>
+            <path fill="url(#tp-reflection)" stroke="none" d="M72 35H872V333.5H72Z"/>
+          </g>
+        <g stroke="currentColor" fill="none" stroke-width="4" stroke-linecap="round"><path opacity=".3" d="M143 189h658M143 242h658M143 136h658" stroke-dasharray="3 14"/><path d="M143 189h106l19 -18 28 40 29 -89 32 130 23 -63h65l14 -19 16 19h40l23 -54 31 94 18 -40h87l23 -15 12 15h92"/></g></svg></template>
+  <script src="install.js"></script>
+</body>
+</html>
