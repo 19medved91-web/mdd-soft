@@ -12,11 +12,7 @@
   const localHttp = protocol === "http:" && ["localhost", "127.0.0.1", "[::1]"].includes(hostname);
   const previewMode = Boolean(vkLogin && previewOwnerLogin && !ownerSettings && (protocol === "file:" || localHttp));
   const previewOwnerId = "local-preview-owner";
-  const previewTickets = previewMode ? [{
-    id: "preview-example", kind: "question", title: "Пробное обращение",
-    body: "Как сохранить профиль подсветки для клавиатуры?",
-    created_at: new Date().toISOString(), medved_replies: [],
-  }, ...[
+  const featuredCampaigns = [
     {
       id: "preview-fund-hs6-pro",
       title: "Dark Project HS6 PRO",
@@ -33,8 +29,8 @@
       device_category: "mouse",
       dns_url: "https://www.dns-shop.ru/product/f1fe823e76a9d21a/mys-besprovodnaaprovodnaa-dark-prodzekt-ion-pro-dp-ion-2001-cernyj/",
       manual_fund_goal: 80_000,
-      previewFundQr: "assets/funds/ion-pro-qr.png",
-      previewFundLink: "https://t.tb.ru/pm_short/12UYXSWgh3A",
+      fundQrImage: "assets/funds/ion-pro-qr.png",
+      fundPaymentUrl: "https://t.tb.ru/pm_short/12UYXSWgh3A",
     },
     {
       id: "preview-fund-type84-magnetic-pro",
@@ -43,11 +39,20 @@
       device_category: "keyboard",
       dns_url: "https://www.dns-shop.ru/product/456d43468bebd0a4/klaviatura-provodnaa-besprovodnaa-io-by-red-square-type-84-magnetic-pro-cvet-cernyj/",
       manual_fund_goal: 100_000,
-      previewFundQr: "assets/funds/type84-magnetic-pro-qr.png",
-      previewFundLink: "https://t.tb.ru/pm_short/477yW09g6Gu",
+      fundQrImage: "assets/funds/type84-magnetic-pro-qr.png",
+      fundPaymentUrl: "https://t.tb.ru/pm_short/477yW09g6Gu",
     },
   ].map(campaign => ({
     raised_amount: 0,
+    ...campaign,
+    goal: campaign.manual_fund_goal,
+    fundDescription: campaign.body,
+  }));
+  const previewTickets = previewMode ? [{
+    id: "preview-example", kind: "question", title: "Пробное обращение",
+    body: "Как сохранить профиль подсветки для клавиатуры?",
+    created_at: new Date().toISOString(), medved_replies: [],
+  }, ...featuredCampaigns.map(campaign => ({
     ...campaign,
     kind: "wish",
     created_at: new Date().toISOString(),
@@ -86,6 +91,8 @@
   const maxFundQrSize = 1024 * 1024;
   const pageSize = 25;
   const threads = new Map();
+  const featuredByProduct = new Map(featuredCampaigns.map(campaign => [dnsProductId(campaign.dns_url), campaign]));
+  const publicDeviceRequests = new Map();
   const imageUrls = new Set();
   const dateFormat = new Intl.DateTimeFormat("ru-RU", { dateStyle: "medium", timeStyle: "short" });
   const vkAttemptKey = "medved-vk-login";
@@ -162,6 +169,10 @@
     return link;
   }
 
+  function dnsProductId(value) {
+    return dnsProductUrl(value ?? "")?.split("/")[4];
+  }
+
   function readDeviceFields(category, dnsUrl) {
     const url = dnsProductUrl(dnsUrl.trim());
     if (!deviceTypes.has(category) || !url) return null;
@@ -176,9 +187,9 @@
   }
 
   function fundQrUrl(request) {
-    return previewMode
-      ? request.previewFundQr
-      : request.fund_qr_path && client.storage.from(fundQrBucket).getPublicUrl(request.fund_qr_path).data.publicUrl;
+    return request.fund_qr_path
+      ? client.storage.from(fundQrBucket).getPublicUrl(request.fund_qr_path).data.publicUrl
+      : request.fundQrImage;
   }
 
   function fundQrPicture(url, caption) {
@@ -232,9 +243,8 @@
     progress.max = goal;
     progress.value = Math.min(raised, goal);
     progress.setAttribute("aria-label", collected);
-    const explanation = request.previewCampaign
-      ? request.body
-      : "В цель сбора входят стоимость тестового образца, изучение протокола, разработка и тестирование поддержки.";
+    const explanation = request.fundDescription ??
+      "В цель сбора входят стоимость тестового образца, изучение протокола, разработка и тестирование поддержки.";
     fund.append(
       node("p", "device-request-meta", "Цель сбора"),
       node("strong", "device-fund-amount", goalAmount),
@@ -243,7 +253,7 @@
       node("p", "device-request-meta", explanation),
     );
     const qrUrl = fundQrUrl(request);
-    const paymentUrl = previewMode ? request.previewFundLink : null;
+    const paymentUrl = request.fundPaymentUrl;
     if (qrUrl || paymentUrl) {
       const payment = node("div", "device-fund-payment");
       if (qrUrl) payment.append(fundQrPicture(qrUrl));
@@ -257,6 +267,30 @@
       card.append(payment);
     }
     return card;
+  }
+
+  function drawPublicDeviceRequests() {
+    const featured = new Map(featuredByProduct);
+    const otherRequests = [];
+    for (const request of publicDeviceRequests.values()) {
+      const product = dnsProductId(request.dns_url);
+      const campaign = featuredByProduct.get(product);
+      if (!campaign) {
+        otherRequests.push(request);
+        continue;
+      }
+      if (featured.get(product) !== campaign || !deviceTypes.has(request.device_category) ||
+          !Number.isInteger(request.goal) || request.goal <= 0) continue;
+
+      const useBundledPayment = !request.fund_qr_path && (request.raised_amount ?? 0) < request.goal;
+      featured.set(product, {
+        ...request,
+        fundDescription: campaign.fundDescription,
+        fundQrImage: useBundledPayment ? campaign.fundQrImage : undefined,
+        fundPaymentUrl: useBundledPayment ? campaign.fundPaymentUrl : undefined,
+      });
+    }
+    deviceList.replaceChildren(...[...featured.values(), ...otherRequests].map(deviceCard).filter(Boolean));
   }
 
   async function loadDeviceRequests(append = false) {
@@ -275,9 +309,13 @@
           });
       if (request !== deviceRequest) return;
       if (error) throw error;
-      const cards = data.map(deviceCard).filter(Boolean);
-      if (append) deviceList.append(...cards);
-      else deviceList.replaceChildren(...cards);
+      if (previewMode) {
+        deviceList.replaceChildren(...data.map(deviceCard).filter(Boolean));
+      } else {
+        if (!append) publicDeviceRequests.clear();
+        for (const item of data) publicDeviceRequests.set(item.id, item);
+        drawPublicDeviceRequests();
+      }
       deviceCursor = data.at(-1) ?? null;
       deviceMore.hidden = previewMode || data.length < pageSize;
       notice(deviceStatus, deviceList.children.length ? "" : "Заявок пока нет.");
@@ -811,7 +849,7 @@
         if (previewMode) {
           const index = previewTickets.indexOf(thread);
           if (index >= 0) previewTickets.splice(index, 1);
-          if (thread.previewFundQr) URL.revokeObjectURL(thread.previewFundQr);
+          if (thread.fundQrImage) URL.revokeObjectURL(thread.fundQrImage);
         } else {
           const { data, error } = await client.from("medved_threads").delete().eq("id", thread.id)
             .select("id,attachment_path,fund_qr_path").single();
@@ -1035,8 +1073,8 @@
         if (replaceQr) {
           if (previewMode) {
             const previewUrl = qrFile ? URL.createObjectURL(qrFile) : null;
-            if (thread.previewFundQr) URL.revokeObjectURL(thread.previewFundQr);
-            thread.previewFundQr = previewUrl;
+            if (thread.fundQrImage) URL.revokeObjectURL(thread.fundQrImage);
+            thread.fundQrImage = previewUrl;
           } else {
             thread.fund_qr_path = qrPath;
           }
@@ -1144,6 +1182,10 @@
       updateAuthButtons();
       void loadDeviceRequests();
       return;
+    }
+    if (deviceList) {
+      drawPublicDeviceRequests();
+      notice(deviceStatus, "");
     }
     const usablePage = ownerSettings ? ownerSettings.isLocalPanel() : protocol === "https:";
     const validConfig = /^https:\/\/[a-z\d-]+\.supabase\.co\/?$/i.test(config.projectUrl ?? "") &&
