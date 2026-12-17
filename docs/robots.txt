@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://mdd-soft.ru/sitemap.xml
