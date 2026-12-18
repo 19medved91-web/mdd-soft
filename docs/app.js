@@ -9,6 +9,8 @@
   const liveDemo = document.querySelector("[data-live-demo]");
   const demoTitle = document.querySelector("#live-demo-title");
   const demoRestart = document.querySelector("[data-demo-restart]");
+  const demoDevices = ["keyboard", "mouse", "headphones", "trofeo"];
+  const installerUrl = liveDemo?.getAttribute("src");
   let demoStage = "install";
   let demoTheme;
 
@@ -64,7 +66,7 @@
   demoRestart?.addEventListener("click", () => {
     demoStage = "install";
     liveDemo.loading = "eager";
-    liveDemo.src = "demo/install/index.html?embedded=1";
+    liveDemo.src = installerUrl;
     liveDemo.title = "Демо модульной установки МЕДВЕДЬ";
     demoTitle.textContent = "Установка Центра управления";
     demoRestart.hidden = true;
@@ -86,11 +88,12 @@
       if (type === "medved-demo-wheel" && demoStage === "app" && Number.isFinite(distance) && Math.abs(distance) <= 1500) {
         window.scrollBy({ top: distance, behavior: "instant" });
       }
-      if (type === "medved-install-complete" && demoStage === "install") {
+      if (type === "medved-install-complete" && demoStage === "install" && Array.isArray(event.data.devices)) {
         demoStage = "app";
-        const device = ["keyboard", "mouse", "headphones", "trofeo"].includes(event.data.device) ? event.data.device : "keyboard";
+        const devices = demoDevices.filter(device => event.data.devices.includes(device));
+        const parameters = new URLSearchParams({ embedded: "1", devices: devices.join(","), v: "selected-modules" });
         liveDemo.loading = "eager";
-        liveDemo.src = `demo/index.html?embedded=1&device=${device}`;
+        liveDemo.src = `demo/index.html?${parameters}`;
         liveDemo.title = "Интерактивный Центр управления МЕДВЕДЬ";
         demoTitle.textContent = "Центр управления МЕДВЕДЬ";
         demoRestart.hidden = false;

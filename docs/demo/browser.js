@@ -5,7 +5,6 @@
   const viewTitle = document.querySelector("#viewTitle");
   const themeToggle = document.querySelector("#trialThemeToggle");
   const themeKey = "medved-demo-theme-preference";
-  const deviceButtons = [...stage.querySelectorAll("[data-device-target]")];
   const sections = {
     keyboard: ["keyboardDevice", "home", "keys", "remap", "macros", "display"],
     mouse: ["mouseDevice", "mouseLights", "mouse", "mouseBindings", "mouseProfiles"],
@@ -37,9 +36,17 @@
   const exampleMetrics = { cpu: 22, cpuTemp: 47, cpuMHz: 4200, cpuPower: 42, gpu: 36, gpuTemp: 53, gpuMHz: 1950, gpuPower: 76, ram: 41 };
   const parameters = new URLSearchParams(location.search);
   const requestedDevice = parameters.get("device");
+  const availableDevices = new Set(parameters.has("devices")
+    ? parameters.get("devices").split(",").filter(device => Object.hasOwn(sections, device))
+    : Object.keys(sections));
+  const deviceButtons = [...stage.querySelectorAll("[data-device-target]")].filter(button => {
+    if (availableDevices.has(button.dataset.deviceTarget)) return true;
+    button.remove();
+    return false;
+  });
   const embedded = parameters.get("embedded") === "1" && window.parent !== window;
   if (embedded) document.documentElement.dataset.embedded = "true";
-  let device = Object.hasOwn(sections, requestedDevice) ? requestedDevice : "keyboard";
+  let device = availableDevices.has(requestedDevice) ? requestedDevice : availableDevices.values().next().value;
   let view;
   let clock = "clock";
   let panelTick;
@@ -195,7 +202,7 @@
   }
 
   function navigate(id) {
-    if (!sections[device].includes(id) || (id !== "home" && !templates.has(id))) return;
+    if (!sections[device]?.includes(id) || (id !== "home" && !templates.has(id))) return;
     setEffectPicker(false);
     clearInterval(panelTick);
     remembered.set(device, id);
@@ -245,7 +252,7 @@
       applyTheme(preferredTheme);
       try { localStorage.setItem(themeKey, preferredTheme); } catch { /* Optional preference. */ }
       if (embedded) window.parent.postMessage({ type: "medved-demo-theme-change", theme: preferredTheme }, "*");
-    } else if (button.hasAttribute("data-device-target") && Object.hasOwn(sections, button.dataset.deviceTarget)) {
+    } else if (availableDevices.has(button.dataset.deviceTarget)) {
       device = button.dataset.deviceTarget;
       navigate(remembered.get(device));
     } else if (button.matches(".sidebar [data-view], [data-nav]")) {
@@ -326,7 +333,18 @@
     if (Number.isFinite(height) && height >= 120 && height <= 2400) frame.style.height = `${height}px`;
   });
   applyTheme(preferredTheme ?? "dark");
-  navigate(remembered.get(device));
+  if (device) {
+    navigate(remembered.get(device));
+  } else {
+    stage.dataset.device = "core";
+    stage.querySelector(".device-switch").remove();
+    for (const element of stage.querySelectorAll(".sidebar, .home-only")) element.hidden = true;
+    viewTitle.textContent = "Компоненты";
+    viewPage.classList.add("show");
+    const message = document.createElement("p");
+    message.textContent = "Установлен только Центр управления. Чтобы выбрать устройства, пройдите установку заново.";
+    viewBody.append(message);
+  }
   if (embedded) {
     let height = 0;
     window.addEventListener("wheel", event => {

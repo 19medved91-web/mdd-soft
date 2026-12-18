@@ -725,9 +725,10 @@ function dispatch(act){
  case 'manage':fresh=false;go('manage');break;
  case 'open-app': {
    if (!embedded || view !== 'done') break;
-   const device=hasKB(installed)?'keyboard':installed.includes('g502')?'mouse':
-     installed.includes('audio')?'headphones':installed.includes('display')?'trofeo':'keyboard';
-   window.parent.postMessage({type:'medved-install-complete',device},'*');
+   const devices=standardCatalog
+     .filter(category=>category.models.some(model=>model.parts.some(part=>installed.includes(part))))
+     .map(category=>category.tab);
+   window.parent.postMessage({type:'medved-install-complete',devices},'*');
    break;
  }
  case 'section':managementPage=arg;repaint();break;
