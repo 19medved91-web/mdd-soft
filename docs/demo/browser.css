@@ -33,6 +33,63 @@ body { min-width: 0; min-height: 100dvh; }
 .browser-demo-mode { grid-area: 1 / 2; justify-self: end; margin: 0; color: var(--muted); font-size: 12px; white-space: nowrap; }
 .browser-clock-controls { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
 
+#stage :is(#keyboard, #numpad):not(.lighting-off) .key:not(:disabled) { cursor: pointer; }
+#stage :is(#keyboard, #numpad) .key:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+#stage :is(#keyboard, #numpad):is(.fx-static, .fx-rainbow, .fx-wave, .fx-pulse) .key { opacity: 1; }
+#stage :is(#keyboard, #numpad)[data-preview-effect="ripple"]:not(.lighting-off) .key {
+  border-color: var(--preview-idle-border);
+  background: var(--preview-key-bg);
+  box-shadow: inset 0 0 0 1px var(--preview-idle-inner);
+  transition: none;
+}
+
+#stage :is(#keyboard, #numpad):is(.fx-radar, .fx-snake):not(.lighting-off) .key {
+  animation: browser-key-sweep var(--dur) linear var(--demo-effect-delay, 0s) infinite !important;
+}
+#stage :is(#keyboard, #numpad).fx-stars:not(.lighting-off) .key {
+  animation: browser-key-sweep var(--dur) ease-out var(--demo-effect-delay, 0s) infinite !important;
+}
+
+@keyframes browser-key-sweep {
+  0%, 19%, 100% { opacity: .76; }
+  3% {
+    opacity: 1;
+    border-color: var(--keyColor);
+    background: var(--keyA28);
+    box-shadow: inset 0 0 0 1px var(--keyA82), 0 0 var(--glow2) var(--keyA55);
+  }
+  11% {
+    opacity: .92;
+    border-color: var(--keyA55);
+    background: var(--keyA12);
+    box-shadow: inset 0 0 0 1px var(--keyA28), 0 0 var(--glow) var(--keyA28);
+  }
+}
+
+#stage [data-light-diagram] .g502-lit {
+  opacity: var(--mouse-light-intensity);
+  filter: drop-shadow(0 0 4px var(--zone-light));
+}
+#stage [data-mouse-effect="cycle"] .g502-lit { animation: browser-mouse-cycle var(--mouse-light-duration) linear infinite; }
+#stage [data-mouse-effect="breathing"] .g502-lit { animation: browser-mouse-breathe var(--mouse-light-duration) ease-in-out infinite; }
+#stage [data-lights-panel] .g502-effect-range { margin-top: 12px; }
+#stage [data-lights-panel] .g502-effect-range[hidden] { display: none; }
+#stage [data-demo-mouse-control="color"] { justify-self: start; width: 3rem; padding: 1px; border: 1px solid var(--app-control-line); background: var(--panel2); }
+
+@keyframes browser-mouse-cycle {
+  from { filter: drop-shadow(0 0 4px var(--zone-light)) hue-rotate(0deg); }
+  to { filter: drop-shadow(0 0 4px var(--zone-light)) hue-rotate(360deg); }
+}
+@keyframes browser-mouse-breathe {
+  0%, 100% { opacity: calc(var(--mouse-light-intensity) * .14); }
+  50% { opacity: var(--mouse-light-intensity); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #stage :is(#keyboard, #numpad):is(.fx-radar, .fx-snake, .fx-stars):not(.lighting-off) .key,
+  #stage [data-light-diagram] .g502-lit { animation-play-state: paused !important; }
+}
+
 @media (max-width: 800px) {
   #stage .topbar { height: auto; min-height: 60px; padding: 8px 12px; gap: 4px 10px; grid-template-columns: minmax(0, 1fr) auto; }
   #stage .topbar .top-actions { grid-area: 2 / 1 / 3 / -1; justify-self: stretch; justify-content: space-between; flex-wrap: wrap; }

@@ -91,7 +91,7 @@
       if (type === "medved-install-complete" && demoStage === "install" && Array.isArray(event.data.devices)) {
         demoStage = "app";
         const devices = demoDevices.filter(device => event.data.devices.includes(device));
-        const parameters = new URLSearchParams({ embedded: "1", devices: devices.join(","), v: "selected-modules" });
+        const parameters = new URLSearchParams({ embedded: "1", devices: devices.join(","), v: "demo-preview" });
         liveDemo.loading = "eager";
         liveDemo.src = `demo/index.html?${parameters}`;
         liveDemo.title = "Интерактивный Центр управления МЕДВЕДЬ";

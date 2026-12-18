@@ -59,7 +59,7 @@ const connected=(d=devices)=>keys.filter(k=>revs.includes(k)?d.kd===k||d.num===k
 let devices,selected,installed,addons,versions,previous,view,online,fault,flow,toastId,job,pending=[],fresh=true;
 function init(screen='choose',d=defaults()){
  clearTimeout(toastId);$('#notice').textContent='';
- devices=d;selected=connected();addons=[];versions={};previous={};installed=[];pending=[];
+ devices=d;selected=screen==='manage'?connected():[];addons=[];versions={};previous={};installed=[];pending=[];
  flow=null;online=true;fault=false;fresh=screen!=='manage';
  resetChoices();managementPage='updates';
  if(!fresh)installed=[...selected];
@@ -440,7 +440,7 @@ function changedDevices(changed){
  for(const id of affected){
    if(accepted.has(id)||review.has(id)){
      review.add(id);accepted.delete(id);
-   }else setParts(id,connected());
+   }
  }
  if(view==='pick')openChoice(affected[0],false);
  else render();
@@ -658,7 +658,7 @@ function setWipe(wipe){$('#wipe').checked=wipe;$('#choiceNote').textContent=wipe
 function commit(){
  const {kind,ids,wipe}=flow,k=ids[0];flow=null;
  if(kind==='upgrade'){
-   selected=connected();resetChoices();go('choose');report(wipe?'2.0.0 · Новая папка Data':'2.0.0 · Папка Data сохранена');return;
+   selected=[];resetChoices();go('choose');report(wipe?'2.0.0 · Новая папка Data':'2.0.0 · Папка Data сохранена');return;
  }
  if(kind==='asset'){
    addons.push(k);
