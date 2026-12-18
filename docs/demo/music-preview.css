@@ -1,0 +1,8 @@
+#stage #devicePanel :is(#keyboard, #numpad).music-frame .key:not(:disabled) {
+  cursor: pointer;
+}
+
+#stage #devicePanel :is(#keyboard, #numpad).music-frame .key:focus-visible {
+  outline: 2px solid var(--accent) !important;
+  outline-offset: 2px;
+}

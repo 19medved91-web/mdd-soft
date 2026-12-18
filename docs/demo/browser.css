@@ -33,14 +33,39 @@ body { min-width: 0; min-height: 100dvh; }
 .browser-demo-mode { grid-area: 1 / 2; justify-self: end; margin: 0; color: var(--muted); font-size: 12px; white-space: nowrap; }
 .browser-clock-controls { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
 
-#stage :is(#keyboard, #numpad):not(.lighting-off) .key:not(:disabled) { cursor: pointer; }
+#stage :is(#keyboard, #numpad) .key { position: relative; }
+#stage :is(#keyboard, #numpad) .key:not(:disabled) { cursor: pointer; }
 #stage :is(#keyboard, #numpad) .key:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+#stage #devicePanel:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+#stage .browser-key-glow {
+  position: absolute;
+  inset: -1px;
+  z-index: 1;
+  pointer-events: none;
+  border: 1px solid var(--press-color);
+  border-radius: inherit;
+  background: color-mix(in srgb, var(--press-color) 28%, transparent);
+  box-shadow: inset 0 0 0 1px var(--press-color), 0 0 8px var(--press-color);
+  opacity: 0;
+}
+#stage #reactionEffectGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+#stage #layerEffectPicker .effect-grid[hidden] { display: none; }
+#stage #reactionEffectGrid .effect { min-height: 37px; height: auto; padding: 3px 2px; font-size: 12px; }
+#stage #reactionEffectGrid .effect.active { border-color: var(--accent); background: var(--app-selected-bg); }
+#stage #reactionEffectGrid .wave {
+  width: 23px;
+  height: 23px;
+  background: currentColor;
+  mask: var(--trial-effect-icon) center / contain no-repeat;
+}
+#stage #reactionLevelControls { border-top: 1px solid var(--app-control-line); margin-top: 8px; padding-top: 8px; }
 #stage :is(#keyboard, #numpad):is(.fx-static, .fx-rainbow, .fx-wave, .fx-pulse) .key { opacity: 1; }
 #stage :is(#keyboard, #numpad)[data-preview-effect="ripple"]:not(.lighting-off) .key {
   border-color: var(--preview-idle-border);
   background: var(--preview-key-bg);
   box-shadow: inset 0 0 0 1px var(--preview-idle-inner);
   transition: none;
+  animation: browser-key-ripple var(--dur) ease-in-out var(--demo-effect-delay, 0s) infinite !important;
 }
 
 #stage :is(#keyboard, #numpad):is(.fx-radar, .fx-snake):not(.lighting-off) .key {
@@ -66,6 +91,15 @@ body { min-width: 0; min-height: 100dvh; }
   }
 }
 
+@keyframes browser-key-ripple {
+  0%, 100% { border-color: var(--preview-idle-border); background: var(--preview-key-bg); }
+  30% {
+    border-color: var(--keyColor);
+    background: var(--keyA28);
+    box-shadow: inset 0 0 0 1px var(--keyA55), 0 0 var(--glow) var(--keyA55);
+  }
+}
+
 #stage [data-light-diagram] .g502-lit {
   opacity: var(--mouse-light-intensity);
   filter: drop-shadow(0 0 4px var(--zone-light));
@@ -87,6 +121,7 @@ body { min-width: 0; min-height: 100dvh; }
 
 @media (prefers-reduced-motion: reduce) {
   #stage :is(#keyboard, #numpad):is(.fx-radar, .fx-snake, .fx-stars):not(.lighting-off) .key,
+  #stage :is(#keyboard, #numpad)[data-preview-effect="ripple"] .key,
   #stage [data-light-diagram] .g502-lit { animation-play-state: paused !important; }
 }
 

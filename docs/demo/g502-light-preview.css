@@ -1,0 +1,33 @@
+#stage [data-demo-g502-music] [data-demo-mouse-music-control][type="color"] {
+  justify-self: start;
+  width: 3rem;
+  padding: 1px;
+  border: 1px solid var(--app-control-line);
+  background: var(--panel2);
+}
+
+.g502-demo-check {
+  display: flex;
+  align-items: center;
+  gap: .55rem;
+  margin-block: .6rem;
+}
+
+.g502-demo-check input { accent-color: var(--accent); }
+
+[data-demo-mouse-screen] {
+  display: flex;
+  align-items: center;
+  gap: .65rem;
+  margin-block-start: .65rem;
+  color: var(--muted);
+}
+
+[data-demo-mouse-screen]::before {
+  width: 2rem;
+  height: 1.15rem;
+  border: 1px solid var(--app-control-line);
+  border-radius: .25rem;
+  background: linear-gradient(120deg, var(--demo-screen-color, #73a5ec), var(--panel2));
+  content: "";
+}

@@ -20,19 +20,36 @@
   };
   const lightingClasses = Object.values(effects).map(effect => `fx-${effect}`);
   const keyboardPreview = stage.querySelector("#devicePanel");
+  keyboardPreview.setAttribute("aria-label", "Предпросмотр клавиатуры и NumPad");
   const diagrams = [...stage.querySelectorAll("#keyboard, #numpad")];
   const diagramKeys = diagrams.flatMap(diagram => [...diagram.querySelectorAll("button.key")]);
-  const animatedEffects = new Set(["radar", "stars", "snake"]);
+  const animatedEffects = new Set(["radar", "stars", "snake", "ripple"]);
+  const keyboardCodes = `Escape F1 F2 F3 F4 F5 F6 F7 F8 F9 F10 F11 F12
+    Backquote Digit1 Digit2 Digit3 Digit4 Digit5 Digit6 Digit7 Digit8 Digit9 Digit0 Minus Equal Backspace Insert Home PageUp
+    Tab KeyQ KeyW KeyE KeyR KeyT KeyY KeyU KeyI KeyO KeyP BracketLeft BracketRight Backslash Delete End PageDown
+    CapsLock KeyA KeyS KeyD KeyF KeyG KeyH KeyJ KeyK KeyL Semicolon Quote Enter
+    ShiftLeft KeyZ KeyX KeyC KeyV KeyB KeyN KeyM Comma Period Slash ShiftRight ArrowUp
+    ControlLeft MetaLeft AltLeft Space AltRight Fn ContextMenu ControlRight ArrowLeft ArrowDown ArrowRight PrintScreen`.split(/\s+/);
+  const numpadCodes = `MediaPlayPause MediaTrackPrevious MediaTrackNext AudioVolumeMute NumLock
+    NumpadDivide NumpadMultiply NumpadSubtract Numpad7 Numpad8 Numpad9 NumpadAdd Numpad4 Numpad5 Numpad6
+    Numpad1 Numpad2 Numpad3 NumpadEnter Numpad0 NumpadDecimal`.split(/\s+/);
+  const codeMap = new Map(diagramKeys.map(key => {
+    const [device, index] = key.dataset.uid.split(":");
+    return [(device === "KD" ? keyboardCodes : numpadCodes)[Number(index)], key];
+  }));
+  codeMap.delete(undefined);
   const motionPreference = matchMedia("(prefers-reduced-motion: reduce)");
   const initialLighting = { enabled: true, effect: "Радуга", color: "#ffb400", brightness: 100, speed: 60, side: "right" };
   const lighting = { ...initialLighting };
-  const mouseEffects = {
-    off: ["Выкл.", "M12 2v10M6.5 5a9 9 0 1 0 11 0"],
-    fixed: ["Постоянный цвет", "M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0zM12 2v3m0 14v3M2 12h3m14 0h3m-17-7 2 2m10 10 2 2m0-14-2 2M7 17l-2 2"],
-    cycle: ["Смена цветов", "M2 18a10 10 0 0 1 20 0M6 18a6 6 0 0 1 12 0m-8 0a2 2 0 0 1 4 0"],
-    breathing: ["Пульсация", "M2 12h5l3-7 4 14 3-7h5"],
+  const reactions = {
+    tap: "Интерактивный", cross: "Крест", ripple: "Капля", glow: "Сияние",
+    launch: "Запуск", wavefront: "Рябь",
   };
-  const mouseLighting = { effect: "fixed", color: "#2387ff", brightness: 85, speed: 55 };
+  const initialReaction = { enabled: false, effect: "tap", color: "#ffffff", brightness: 100, speed: 60, linked: true };
+  const reaction = { ...initialReaction };
+  let editingLayer = "base";
+  let lightingTab = "effects";
+  const mousePreview = window.medvedG502WebEffects.create();
   // The same factory gain curves as HS5 version 1.7.32.
   const curves = {
     medved: [5.7, 3.5, -2.4, 3.9, 2.5, 0, -.3, -2.5, -.9, -5.7],
@@ -68,12 +85,49 @@
   let panelTick;
   const keyAnimations = new Map();
   const keyControlIds = ["customEffectColor", "rgbR", "rgbG", "rgbB"];
-  const lightingControls = stage.querySelectorAll(`#effectGrid button[data-effect], #${keyControlIds.join(", #")}`);
+  const reactionLevelIds = ["reactionBrightness", "reactionSpeed", "linkReactionLevels"];
+  const baseLayerButton = stage.querySelector("#baseLayerButton");
+  const reactionLayerButton = stage.querySelector("#reactionLayerButton");
+  const layerPicker = stage.querySelector("#layerEffectPicker");
+  const baseGrid = stage.querySelector("#effectGrid");
+  const reactionGrid = document.createElement("div");
+  reactionGrid.className = "effect-grid";
+  reactionGrid.id = "reactionEffectGrid";
+  reactionGrid.setAttribute("role", "group");
+  reactionGrid.setAttribute("aria-label", "Эффект второго слоя");
+  reactionGrid.hidden = true;
+  for (const [effect, label] of Object.entries(reactions)) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "effect";
+    button.dataset.layerEffect = effect;
+    button.dataset.layerIcon = effect;
+    const icon = document.createElement("span");
+    icon.className = "wave";
+    icon.setAttribute("aria-hidden", "true");
+    button.append(icon, document.createTextNode(label));
+    reactionGrid.append(button);
+  }
+  layerPicker.append(reactionGrid);
+  const lightingControls = stage.querySelectorAll(
+    `#effectGrid button[data-effect], #reactionLayerButton, #reactionLayerEnabled, #${[...keyControlIds, ...reactionLevelIds].join(", #")}`,
+  );
   for (const control of lightingControls) {
     control.disabled = false;
     control.removeAttribute("aria-disabled");
   }
-  stage.querySelector("#layerPickerTitle").textContent = "Эффект основного слоя";
+  const musicPreview = window.medvedMusicPreview?.create({
+    stage,
+    onChange: () => { cancelLightingPresses(); renderLighting(); },
+    onReaction: previewLightingPress,
+  });
+  if (musicPreview) {
+    for (const tab of stage.querySelectorAll("[data-etab='effects'], [data-etab='music']")) {
+      tab.disabled = false;
+      tab.removeAttribute("aria-disabled");
+      tab.setAttribute("aria-pressed", String(tab.dataset.etab === lightingTab));
+    }
+  }
   for (const key of diagramKeys) {
     // Drop captured device brightness and effect values. The demo supplies live values.
     for (const variable of ["--dur", "--durFast", "--durLong", "--durSnake", "--glow", "--glow2",
@@ -115,7 +169,8 @@
     const rgb = color.slice(1).match(/.{2}/g).map(group => Number.parseInt(group, 16));
     const duration = 1.4 + (100 - lighting.speed) * .046;
     const active = lighting.enabled && lighting.brightness > 0;
-    const reactsToPress = active && ["reactive", "ripple"].includes(effect);
+    const reactionBrightness = reaction.linked ? lighting.brightness : reaction.brightness;
+    const reactsToPress = lighting.enabled && ((active && effect === "reactive") || (reaction.enabled && reactionBrightness > 0));
     const intensity = lighting.brightness / 100;
     for (const diagram of diagrams) {
       // The desktop ripple layout always lights a base layer. Here only the spreading press lights up.
@@ -134,11 +189,6 @@
         diagram.style.setProperty(`--rgbA${percent}`, adjusted);
       }
     }
-    for (const key of diagramKeys) {
-      key.disabled = !reactsToPress;
-      key.setAttribute("aria-disabled", String(!reactsToPress));
-    }
-
     keyboardPreview.style.flexDirection = lighting.side === "left" ? "row-reverse" : "";
     resizeKeyboardPreview();
     if (active && animatedEffects.has(effect)) setLightingPhases(effect, duration);
@@ -153,28 +203,59 @@
     }
     const side = stage.querySelector("#numSide");
     if (side) side.value = lighting.side;
+    const editorColor = editingLayer === "reaction" ? reaction.color : color;
+    const editorRgb = editorColor.slice(1).match(/.{2}/g).map(group => Number.parseInt(group, 16));
     for (const [index, channel] of ["R", "G", "B"].entries()) {
       const input = stage.querySelector(`#rgb${channel}`);
-      if (input) input.value = rgb[index];
+      if (input) input.value = editorRgb[index];
     }
     const colorPicker = stage.querySelector("#customEffectColor");
-    if (colorPicker) colorPicker.value = color;
-    for (const button of stage.querySelectorAll("#effectGrid [data-effect]")) {
-      const selected = button.dataset.effect === lighting.effect;
+    if (colorPicker) colorPicker.value = editorColor;
+    for (const button of layerPicker.querySelectorAll(".effect")) {
+      const selected = button.dataset.effect === lighting.effect || button.dataset.layerEffect === reaction.effect;
       button.classList.toggle("active", selected);
       button.setAttribute("aria-pressed", String(selected));
     }
-    const effectName = stage.querySelector("#baseLayerButton strong");
-    if (effectName) effectName.textContent = lighting.effect;
-    const effectIcon = stage.querySelector("#baseLayerButton [data-layer-icon]");
-    if (effectIcon) effectIcon.dataset.layerIcon = lighting.effect;
+    baseLayerButton.querySelector("strong").textContent = lighting.effect;
+    baseLayerButton.querySelector("[data-layer-icon]").dataset.layerIcon = lighting.effect;
+    reactionLayerButton.querySelector("strong").textContent = reactions[reaction.effect];
+    reactionLayerButton.querySelector("[data-layer-icon]").dataset.layerIcon = reaction.effect;
+    reactionLayerButton.querySelector("small").textContent = reaction.enabled ? "Второй слой" : "Второй слой · выкл";
+    for (const [id, button] of [["base", baseLayerButton], ["reaction", reactionLayerButton]]) {
+      button.classList.toggle("active", id === editingLayer);
+      button.setAttribute("aria-pressed", String(id === editingLayer));
+    }
+    const reactionSwitch = stage.querySelector("#reactionLayerEnabled");
+    reactionSwitch.classList.toggle("on", reaction.enabled);
+    reactionSwitch.setAttribute("aria-pressed", String(reaction.enabled));
+    stage.querySelector("#reactionEnabledRow").hidden = editingLayer !== "reaction";
+    stage.querySelector("#reactionLevelControls").hidden = editingLayer !== "reaction";
+    stage.querySelector("#linkReactionLevels").checked = reaction.linked;
+    stage.querySelector("#separateReactionLevels").hidden = reaction.linked;
+    for (const [id, label, value] of [
+      ["reactionBrightness", "reactionPercent", reaction.brightness],
+      ["reactionSpeed", "reactionSpeedValue", reaction.speed],
+    ]) {
+      stage.querySelector(`#${id}`).value = value;
+      stage.querySelector(`#${label}`).textContent = `${value}%`;
+    }
     for (const swatch of stage.querySelectorAll("#swatches [data-color]")) {
-      const selected = swatch.dataset.color === color;
+      const selected = swatch.dataset.color === editorColor;
       swatch.classList.toggle("active", selected);
       swatch.setAttribute("aria-pressed", String(selected));
     }
+    musicPreview?.render({ available: view === "home", musicTab: lightingTab === "music", side: lighting.side });
+    if (!musicPreview?.running) {
+      for (const key of diagramKeys) {
+        key.disabled = !reactsToPress;
+        key.setAttribute("aria-disabled", String(!reactsToPress));
+      }
+    }
+    const acceptsKeys = musicPreview?.running ? musicPreview.canReact : Boolean(reactsToPress);
+    keyboardPreview.tabIndex = acceptsKeys ? 0 : -1;
     const status = stage.querySelector("#syncDirtyState");
-    if (status) status.textContent = reactsToPress ? "Нажмите клавиши в предпросмотре" : "Предпросмотр в браузере";
+    const hint = acceptsKeys ? "Нажмите клавиши в предпросмотре мышью или с клавиатуры, когда он в фокусе." : "Предпросмотр в браузере";
+    if (status.textContent !== hint) status.textContent = hint;
   }
 
   function resizeKeyboardPreview() {
@@ -198,7 +279,7 @@
       const { x, y } = positions[index];
       const column = (x - left) / width;
       const row = Math.round((y - top) / rowHeight);
-      const phase = effect === "stars" ? (index * 0.618034) % 1
+      const phase = effect === "stars" || effect === "ripple" ? (index * 0.618034) % 1
         : effect === "snake" ? (row + (row % 2 ? 1 - column : column)) / 7
         : (column * .88 + (y - top) / rowHeight * .018) % 1;
       key.style.setProperty("--demo-effect-delay", `${-duration * (1 - phase)}s`);
@@ -206,98 +287,60 @@
   }
 
   function cancelLightingPresses() {
-    for (const animation of keyAnimations.values()) animation.cancel();
+    for (const { animation, glow } of keyAnimations.values()) {
+      animation.cancel();
+      glow.remove();
+    }
     keyAnimations.clear();
   }
 
-  function previewLightingPress(key) {
-    const ripple = lighting.effect === "Рябь";
+  function reactionDelay(effect, x, y) {
+    if (effect === "tap") return x === 0 && y === 0 ? 0 : null;
+    if (effect === "glow") return y <= .55 ? 32 * x : null;
+    if (effect === "launch") return 72 * x;
+    if (effect === "wavefront") return 48 * (x + y);
+    if (effect === "cross" && x > .55 && y > .55) return null;
+    return 40 * Math.hypot(x, y);
+  }
+
+  function previewLightingPress(key, settings) {
+    if (!settings) {
+      if (musicPreview?.press(key)) return;
+      if (!lighting.enabled || key.disabled) return;
+      const brightness = reaction.linked ? lighting.brightness : reaction.brightness;
+      settings = reaction.enabled && brightness > 0
+        ? { ...reaction, brightness,
+          speed: reaction.linked ? lighting.speed : reaction.speed }
+        : { ...lighting, effect: "tap" };
+    }
+    if (!settings.brightness) return;
+    const effect = motionPreference.matches ? "tap" : settings.effect;
     const origin = centerOf(key);
-    const seconds = motionPreference.matches ? .2 : .38 + (100 - lighting.speed) * .007;
-    const color = lighting.color;
-    const intensity = lighting.brightness;
-    const bright = {
-      borderColor: `color-mix(in srgb, ${color} ${intensity}%, var(--preview-idle-border))`,
-      backgroundColor: `color-mix(in srgb, ${color} ${intensity * .36}%, var(--preview-key-bg))`,
-      boxShadow: `0 0 ${intensity / 6}px color-mix(in srgb, ${color} ${intensity}%, transparent)`,
-    };
-    for (const target of ripple && !motionPreference.matches ? diagramKeys : [key]) {
+    const unit = Math.max(origin.height, 1);
+    const speedFactor = 1.65 - settings.speed * .012;
+    const duration = (effect === "launch" ? 160 : effect === "glow" ? 520 : 330) * speedFactor;
+    const color = settings.rainbow ? `hsl(${Math.round(performance.now() * .14) % 360} 90% 62%)` : settings.color;
+    const targets = effect === "tap" ? [key] : settings.targets ?? diagramKeys;
+    for (const target of targets) {
       const position = centerOf(target);
-      const distance = Math.hypot(position.x - origin.x, position.y - origin.y) / Math.max(origin.height, 1);
-      keyAnimations.get(target)?.cancel();
-      const animation = target.animate([bright, {}], {
-        duration: seconds * 1000, delay: ripple ? distance * seconds * 74 : 0, easing: "ease-out",
+      const delay = reactionDelay(effect, Math.abs(position.x - origin.x) / unit, Math.abs(position.y - origin.y) / unit);
+      if (delay === null) continue;
+      const previous = keyAnimations.get(target);
+      previous?.animation.cancel();
+      previous?.glow.remove();
+      const glow = document.createElement("span");
+      glow.className = "browser-key-glow";
+      glow.setAttribute("aria-hidden", "true");
+      glow.style.setProperty("--press-color", color);
+      target.append(glow);
+      const animation = glow.animate([{ opacity: settings.brightness / 100 }, { opacity: 0 }], {
+        duration, delay: delay * speedFactor, easing: "ease-out",
       });
-      keyAnimations.set(target, animation);
+      keyAnimations.set(target, { animation, glow });
       animation.onfinish = () => {
-        if (keyAnimations.get(target) === animation) keyAnimations.delete(target);
+        glow.remove();
+        if (keyAnimations.get(target)?.animation === animation) keyAnimations.delete(target);
       };
-    }
-  }
-
-  function mountMouseLighting() {
-    viewBody.querySelector("[data-model-card] [data-status]").textContent = "Предпросмотр";
-    viewBody.querySelector("[data-model-card] [data-read]").hidden = true;
-    const workspace = viewBody.querySelector("[data-light-workspace]");
-    const diagram = workspace.querySelector("[data-light-diagram]");
-    const panel = workspace.querySelector("[data-lights-panel]");
-    const portrait = viewBody.querySelector("[data-portrait] svg").cloneNode(true);
-    portrait.classList.add("g502-light-diagram");
-    // Native G502 LIGHTSPEED portrait coordinates, shared with the button editor.
-    const zones = [
-      ["M165 146l4 -6 m-3 15 4 -6 m-3 15 4 -6", "g502-lit"],
-      ["M206 190a15 15 0 1 0 0 30v-7a8 8 0 1 1 0-16z M207 201h10q2 0 2 2v13h-7v-8h-5z", "g502-lit solid"],
-    ];
-    for (const [path, className] of zones) {
-      const zone = document.createElementNS(portrait.namespaceURI, "path");
-      zone.setAttribute("d", path);
-      zone.setAttribute("class", className);
-      portrait.append(zone);
-    }
-    diagram.innerHTML = "<h3>Предпросмотр</h3>";
-    diagram.append(portrait);
-    panel.innerHTML = `
-      <h3>Эффекты подсветки</h3>
-      <div class="effect-grid g502-effect-grid" data-columns="2" role="group" aria-label="Эффекты подсветки">
-        ${Object.entries(mouseEffects).map(([id, [label, path]]) => `
-          <button type="button" class="effect" data-demo-mouse-effect="${id}">
-            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="${path}"/></svg>
-            <span>${label}</span>
-          </button>`).join("")}
-      </div>
-      <label class="g502-effect-range"><span>Цвет эффекта</span><input type="color" data-demo-mouse-control="color"></label>
-      <label class="g502-effect-range"><span>Яркость</span><input type="range" min="0" max="100" data-demo-mouse-control="brightness"><output></output></label>
-      <label class="g502-effect-range"><span>Скорость</span><input type="range" min="0" max="100" data-demo-mouse-control="speed"><output></output></label>
-      <p class="hint">Предпросмотр в браузере</p>`;
-    workspace.querySelector('[role="tablist"]').hidden = true;
-    workspace.querySelector("[data-unread-lights]").hidden = true;
-    const effectsPanel = workspace.querySelector("#g502EffectsPanel");
-    effectsPanel.removeAttribute("role");
-    effectsPanel.removeAttribute("aria-labelledby");
-    for (const element of [workspace, panel.parentElement, panel]) element.hidden = false;
-    renderMouseLighting();
-  }
-
-  function renderMouseLighting() {
-    const diagram = viewBody.querySelector("[data-light-diagram]");
-    const { effect, color, brightness, speed } = mouseLighting;
-    const duration = 1 + (100 - speed) * .07;
-    diagram.dataset.mouseEffect = effect;
-    diagram.style.setProperty("--zone-light", effect === "cycle" ? "#ff2638" : color);
-    diagram.style.setProperty("--mouse-light-duration", `${duration}s`);
-    diagram.style.setProperty("--mouse-light-intensity", effect === "off" ? 0 : brightness / 100);
-    for (const button of viewBody.querySelectorAll("[data-demo-mouse-effect]")) {
-      const selected = button.dataset.demoMouseEffect === effect;
-      button.classList.toggle("active", selected);
-      button.setAttribute("aria-pressed", String(selected));
-    }
-    for (const input of viewBody.querySelectorAll("[data-demo-mouse-control]")) {
-      const field = input.dataset.demoMouseControl;
-      input.value = mouseLighting[field];
-      const row = input.closest("label");
-      row.hidden = effect === "off" || (field === "color" && effect === "cycle") || (field === "speed" && effect === "fixed");
-      const value = row.querySelector("output");
-      if (value) value.textContent = `${mouseLighting[field]}%`;
     }
   }
 
@@ -367,9 +410,10 @@
 
   function navigate(id) {
     if (!sections[device]?.includes(id) || (id !== "home" && !templates.has(id))) return;
-    setEffectPicker(false);
+    setEffectPicker();
     cancelLightingPresses();
     clearInterval(panelTick);
+    mousePreview.unmount();
     remembered.set(device, id);
     view = id;
     stage.dataset.device = device;
@@ -389,9 +433,12 @@
     viewPage.classList.toggle("show", !home);
     viewBody.replaceChildren();
     if (home) renderLighting();
-    else viewBody.append(templates.get(id).content.cloneNode(true));
+    else {
+      musicPreview?.render({ available: false, musicTab: false, side: lighting.side });
+      viewBody.append(templates.get(id).content.cloneNode(true));
+    }
     viewPage.scrollTop = 0;
-    if (id === "mouseLights") mountMouseLighting();
+    if (id === "mouseLights") mousePreview.mount(viewBody);
     if (device === "headphones") renderAudio();
     if (device === "trofeo" && viewBody.querySelector("canvas")) {
       renderTrofeo();
@@ -400,15 +447,26 @@
     if (id === "display") renderClock();
   }
 
-  function setEffectPicker(open, restoreFocus = false) {
-    const picker = stage.querySelector("#layerEffectPicker");
-    const opener = stage.querySelector("#baseLayerButton");
-    if (!picker || !opener) return;
-    picker.hidden = !open;
-    opener.setAttribute("aria-expanded", String(open));
-    if (open) (picker.querySelector(".effect.active:not(:disabled)") || picker.querySelector(".effect:not(:disabled)"))?.focus();
-    else if (restoreFocus) opener.focus();
+  function setEffectPicker(layer = null, restoreFocus = false) {
+    const previous = [baseLayerButton, reactionLayerButton].find(button => button.getAttribute("aria-expanded") === "true");
+    const opener = layer === "reaction" ? reactionLayerButton : baseLayerButton;
+    const grid = layer === "reaction" ? reactionGrid : baseGrid;
+    layerPicker.hidden = layer === null;
+    baseLayerButton.setAttribute("aria-expanded", String(layer === "base"));
+    reactionLayerButton.setAttribute("aria-expanded", String(layer === "reaction"));
+    baseGrid.hidden = layer === "reaction";
+    reactionGrid.hidden = layer !== "reaction";
+    if (layer) {
+      stage.querySelector("#layerPickerTitle").textContent = layer === "reaction" ? "Эффект второго слоя" : "Эффект основного слоя";
+      (grid.querySelector(".effect.active") ?? grid.querySelector(".effect"))?.focus({ preventScroll: true });
+    } else if (restoreFocus) {
+      (previous ?? opener).focus({ preventScroll: true });
+    }
   }
+
+  stage.addEventListener("pointerdown", event => {
+    if (!layerPicker.hidden && !event.target.closest("#lightingLayerToolbar")) setEffectPicker();
+  });
 
   stage.addEventListener("click", event => {
     const button = event.target.closest("button");
@@ -431,23 +489,45 @@
       renderLighting();
     } else if (button.id === "cancelLightingChanges") {
       Object.assign(lighting, initialLighting);
+      Object.assign(reaction, initialReaction);
+      editingLayer = "base";
       cancelLightingPresses();
       renderLighting();
-    } else if (button.id === "baseLayerButton") {
-      setEffectPicker(button.getAttribute("aria-expanded") !== "true");
+    } else if (button.matches("[data-etab='effects'], [data-etab='music']") && musicPreview) {
+      lightingTab = button.dataset.etab;
+      for (const tab of stage.querySelectorAll("[data-etab]")) {
+        tab.classList.toggle("active", tab === button);
+        tab.setAttribute("aria-pressed", String(tab === button));
+      }
+      setEffectPicker();
+      cancelLightingPresses();
+      renderLighting();
+    } else if (button === baseLayerButton || button === reactionLayerButton) {
+      const open = button.getAttribute("aria-expanded") !== "true";
+      editingLayer = button === reactionLayerButton ? "reaction" : "base";
+      renderLighting();
+      setEffectPicker(open ? editingLayer : null);
     } else if (button.matches("#effectGrid [data-effect]") && Object.hasOwn(effects, button.dataset.effect)) {
       lighting.effect = button.dataset.effect;
       cancelLightingPresses();
       renderLighting();
-      setEffectPicker(false, true);
+      setEffectPicker(null, true);
+    } else if (reactionGrid.contains(button) && Object.hasOwn(reactions, button.dataset.layerEffect)) {
+      reaction.enabled = true;
+      reaction.effect = button.dataset.layerEffect;
+      cancelLightingPresses();
+      renderLighting();
+      setEffectPicker(null, true);
+    } else if (button.id === "reactionLayerEnabled") {
+      reaction.enabled = !reaction.enabled;
+      cancelLightingPresses();
+      renderLighting();
     } else if (button.matches("#swatches [data-color]") && /^#[\da-f]{6}$/i.test(button.dataset.color)) {
-      lighting.color = button.dataset.color;
+      const state = editingLayer === "reaction" ? reaction : lighting;
+      state.color = button.dataset.color;
       renderLighting();
     } else if (button.matches("#keyboard .key, #numpad .key")) {
       previewLightingPress(button);
-    } else if (view === "mouseLights" && Object.hasOwn(mouseEffects, button.dataset.demoMouseEffect)) {
-      mouseLighting.effect = button.dataset.demoMouseEffect;
-      renderMouseLighting();
     } else if (button.hasAttribute("data-browser-clock") && ["clock", "clock-21"].includes(button.dataset.browserClock)) {
       clock = button.dataset.browserClock;
       renderClock();
@@ -466,9 +546,16 @@
     }
   });
   stage.addEventListener("keydown", event => {
-    if (event.key === "Escape" && stage.querySelector('#baseLayerButton[aria-expanded="true"]')) {
-      setEffectPicker(false, true);
+    if (event.key === "Escape" && !layerPicker.hidden) {
+      event.preventDefault();
+      setEffectPicker(null, true);
+      return;
     }
+    if (view !== "home" || !keyboardPreview.contains(event.target) || event.repeat
+      || event.ctrlKey || event.metaKey || event.altKey || event.isComposing) return;
+    if (event.target.matches("button") && [" ", "Enter"].includes(event.key)) return;
+    const key = codeMap.get(event.code);
+    if (key && !key.disabled) previewLightingPress(key);
   });
 
   stage.addEventListener("input", event => {
@@ -478,21 +565,24 @@
       lighting[field] = field === "side" ? control.value : Number(control.value);
       if (field === "brightness" && !lighting.brightness) cancelLightingPresses();
       renderLighting();
+    } else if (reactionLevelIds.includes(control.id)) {
+      if (control.id === "linkReactionLevels") reaction.linked = control.checked;
+      else if (control.id === "reactionBrightness") reaction.brightness = Number(control.value);
+      else reaction.speed = Number(control.value);
+      if (!reaction.brightness) cancelLightingPresses();
+      renderLighting();
     } else if (keyControlIds.includes(control.id)) {
+      const state = editingLayer === "reaction" ? reaction : lighting;
       if (control.id === "customEffectColor") {
-        lighting.color = control.value;
+        state.color = control.value;
       } else {
         if (!control.value || !control.validity.valid) return;
         const channel = keyControlIds.indexOf(control.id) - 1;
-        const rgb = lighting.color.slice(1).match(/.{2}/g);
+        const rgb = state.color.slice(1).match(/.{2}/g);
         rgb[channel] = Number(control.value).toString(16).padStart(2, "0");
-        lighting.color = `#${rgb.join("")}`;
+        state.color = `#${rgb.join("")}`;
       }
       renderLighting();
-    } else if (view === "mouseLights" && control.hasAttribute("data-demo-mouse-control")) {
-      const field = control.dataset.demoMouseControl;
-      mouseLighting[field] = field === "color" ? control.value : Number(control.value);
-      renderMouseLighting();
     } else if (device === "headphones") {
       if (control.hasAttribute("data-level")) volume[control.closest("[data-target]").dataset.target] = Number(control.value);
       if (view === "headphones" && control.hasAttribute("data-band")) sound.gains[Number(control.dataset.band)] = Number(control.value);
