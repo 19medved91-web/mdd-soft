@@ -110,8 +110,65 @@
   color: var(--accent);
 }
 
-.development-intro {
-  grid-template-columns: minmax(0, 1.3fr) minmax(0, .7fr);
+.development-offers-intro {
+  padding-block: clamp(2.1rem, 4vw, 3.75rem);
+}
+
+.development-offers-intro h1 {
+  font-size: clamp(2rem, 3.65vw, 3.55rem);
+}
+
+.development-offers {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: clamp(.85rem, 2vw, 1.5rem);
+  margin-top: clamp(1.25rem, 3vw, 2.25rem);
+}
+
+.development-offers .info-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+.development-offers h2 {
+  font-size: clamp(1.35rem, 2vw, 1.9rem);
+}
+
+.development-offers p {
+  max-width: 62ch;
+  margin-bottom: 1.25rem;
+}
+
+.development-offers .secondary-actions {
+  margin-top: auto;
+}
+
+.development-offers .text-link {
+  margin-top: 0;
+}
+
+.development-offers .info-card:target,
+.development-contact:target {
+  border-color: var(--accent);
+}
+
+.development-services {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: clamp(1.25rem, 3vw, 3rem);
+  row-gap: 1rem;
+  margin: 1.25rem 0 0;
+}
+.development-services > div {
+  border-top: 1px solid var(--line);
+  padding-top: .75rem;
+}
+.development-services dt { font-weight: 650; }
+.development-services dd {
+  max-width: 62ch;
+  margin: .25rem 0 0;
+  color: var(--muted);
 }
 
 .development-contact {
@@ -120,14 +177,6 @@
   gap: .65rem;
   font-style: normal;
   overflow-wrap: anywhere;
-}
-
-.development-contact:target {
-  border-color: var(--accent);
-}
-
-.development-contact h2 {
-  font-size: 1.35rem;
 }
 
 .development-contact .text-link,
@@ -153,13 +202,8 @@
   margin-inline-start: .2em;
 }
 
-.secondary-services .button {
-  margin-top: 1rem;
-}
-
 @media (max-width: 56rem) {
-  .secondary-split,
-  .development-intro {
+  .secondary-split {
     grid-template-columns: minmax(0, 1fr);
   }
 
@@ -169,7 +213,9 @@
 }
 
 @media (max-width: 42rem) {
-  .secondary-grid {
+  .secondary-grid,
+  .development-offers,
+  .development-services {
     grid-template-columns: minmax(0, 1fr);
   }
 }

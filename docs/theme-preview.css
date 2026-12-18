@@ -5,23 +5,26 @@
 
 .get-started-grid {
   --column-padding: clamp(1.25rem, 3vw, 3rem);
+  --column-content: clamp(32rem, 30vw, 45rem);
   display: grid;
-  grid-template-columns: minmax(0, 46fr) minmax(0, 54fr);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
 .get-started-grid > section {
+  display: grid;
+  place-items: center;
   min-width: 0;
+  padding-inline: calc(var(--column-padding) / 2);
   background: transparent;
+}
+
+.get-started-grid :is(.display-layout, .start-layout) {
+  inline-size: min(100%, var(--column-content));
 }
 
 .get-started-grid .display-layout {
   grid-template-columns: minmax(0, 1fr);
   gap: 1.1rem;
-  padding-inline-end: var(--column-padding);
-}
-
-.get-started-grid .theme-explorer {
-  width: min(100%, clamp(32rem, 30vw, 45rem));
 }
 
 .get-started-grid h2 {
@@ -41,13 +44,11 @@
 
 .get-started-grid .get-started {
   position: relative;
-  padding-top: 1.6rem;
-  padding-inline-start: var(--column-padding);
 }
 
 .get-started-grid .get-started::before {
   position: absolute;
-  inset: 0 auto 0 0;
+  inset: 0 auto 0 -.5px;
   inline-size: 1px;
   background: linear-gradient(to bottom, var(--line) calc(100% - 1rem), transparent);
   content: "";
@@ -92,8 +93,8 @@
     gap: 1.65rem;
   }
 
-  .get-started-grid .display-layout { padding-inline-end: 0; }
-  .get-started-grid .theme-explorer { width: 100%; }
+  .get-started-grid > section { padding-inline: 0; }
+  .get-started-grid :is(.display-layout, .start-layout) { inline-size: 100%; }
 
   .get-started-grid .get-started {
     padding: 1.45rem 0 0;
