@@ -122,6 +122,10 @@
   overflow-wrap: anywhere;
 }
 
+.development-contact:target {
+  border-color: var(--accent);
+}
+
 .development-contact h2 {
   font-size: 1.35rem;
 }
