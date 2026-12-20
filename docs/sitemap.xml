@@ -1,9 +1,11 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url><loc>https://mdd-soft.ru/</loc></url>
+  <url><loc>https://mdd-soft.ru/devices/dark-project/</loc></url>
   <url><loc>https://mdd-soft.ru/devices/dark-project-kd87a/</loc></url>
   <url><loc>https://mdd-soft.ru/devices/logitech-g502/</loc></url>
   <url><loc>https://mdd-soft.ru/devices/dark-project-hs5-v2/</loc></url>
+  <url><loc>https://mdd-soft.ru/devices/dark-project-hs6-pro/</loc></url>
   <url><loc>https://mdd-soft.ru/devices/thermalright-trofeo-vision/</loc></url>
   <url><loc>https://mdd-soft.ru/development/</loc></url>
 </urlset>
