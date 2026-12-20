@@ -74,14 +74,30 @@
   const ticketIntro = document.querySelector("[data-ticket-intro]");
   const ticketAlternatives = document.querySelector("[data-ticket-alternatives]");
   const ticketBack = document.querySelector("[data-ticket-back]");
-  const deviceList = document.querySelector("[data-device-list]");
   const deviceStatus = document.querySelector("[data-device-status]");
-  const deviceMore = document.querySelector("[data-device-more]");
+  const deviceHistory = document.querySelector("[data-device-history]");
+  const ownerFeatured = document.querySelector("[data-owner-featured]");
+  const ownerFeaturedList = ownerFeatured?.querySelector("[data-owner-featured-list]");
+  const ownerFeaturedStatus = ownerFeatured?.querySelector("[data-owner-featured-status]");
+  const activeDevices = {
+    completed: false, rows: new Map(), cursor: null,
+    list: document.querySelector("[data-device-list]"), more: document.querySelector("[data-device-more]"),
+  };
+  const completedDevices = {
+    completed: true, rows: new Map(), cursor: null,
+    list: document.querySelector("[data-completed-device-list]"), more: document.querySelector("[data-completed-device-more]"),
+  };
   const deviceTypes = new Map([
     ["keyboard", "Клавиатура"],
     ["headphones", "Наушники"],
     ["mouse", "Мышь"],
     ["other", "Другое устройство"],
+  ]);
+  const deviceStates = new Map([
+    ["approved", "Одобрена"],
+    ["in_development", "В разработке"],
+    ["testing", "Тестирование"],
+    ["added", "Добавлено"],
   ]);
   const fundNumber = new Intl.NumberFormat("ru-RU");
   const mimeExtensions = new Map([["image/png", "png"], ["image/jpeg", "jpg"], ["image/webp", "webp"]]);
@@ -92,7 +108,7 @@
   const pageSize = 25;
   const threads = new Map();
   const featuredByProduct = new Map(featuredCampaigns.map(campaign => [dnsProductId(campaign.dns_url), campaign]));
-  const publicDeviceRequests = new Map();
+  let completedCampaigns = new Set();
   const imageUrls = new Set();
   const dateFormat = new Intl.DateTimeFormat("ru-RU", { dateStyle: "medium", timeStyle: "short" });
   const vkAttemptKey = "medved-vk-login";
@@ -109,7 +125,8 @@
   let nextPreviewTicketId = 1;
   let inboxRequest = 0;
   let deviceRequest = 0;
-  let deviceCursor = null;
+  let legacyDeviceRequests = false;
+  let featuredLoading = false;
 
   const notificationEmail = vkLogin ? window.MedvedNotificationEmail?.({
     preview: previewMode,
@@ -173,6 +190,17 @@
     return dnsProductUrl(value ?? "")?.split("/")[4];
   }
 
+  function completionPath(value) {
+    try {
+      const base = new URL(config.siteUrl);
+      const url = new URL(value, base);
+      if (url.protocol !== "https:" || url.origin !== base.origin || url.username || url.password) return null;
+      return `${url.pathname}${url.search}${url.hash}`;
+    } catch {
+      return null;
+    }
+  }
+
   function readDeviceFields(category, dnsUrl) {
     const url = dnsProductUrl(dnsUrl.trim());
     if (!deviceTypes.has(category) || !url) return null;
@@ -230,7 +258,10 @@
     const details = node("div", "device-request-details");
     const fund = node("div", "device-fund");
     const goal = request.goal;
-    details.append(node("p", "device-request-meta", category), node("h3", "", request.title), link, fund);
+    const meta = node("p", "device-request-meta", category);
+    const state = deviceStates.get(request.request_status);
+    if (state) meta.append(" · ", node("span", "device-request-state", state));
+    details.append(meta, node("h3", "", request.title), link, fund);
     card.append(details);
     if (!Number.isInteger(goal) || goal <= 0) {
       fund.append(node("p", "device-request-meta", "Стоимость устройства + стоимость разработки"));
@@ -269,18 +300,38 @@
     return card;
   }
 
-  function drawPublicDeviceRequests() {
+  function completedDeviceCard(request) {
+    const category = deviceTypes.get(request.device_category);
+    const card = node("article", "info-card device-request");
+    card.append(node("p", "device-request-meta", category), node("h4", "", request.title),
+      node("p", "device-request-summary", request.completion_summary));
+    const url = request.completion_url && completionPath(request.completion_url);
+    if (url) {
+      const link = node("a", "text-link", "Подробнее о поддержке");
+      link.href = `.${url}`;
+      card.append(link);
+    }
+    return card;
+  }
+
+  function currentDeviceRequests() {
+    if (previewMode) return [...activeDevices.rows.values()];
     const featured = new Map(featuredByProduct);
     const otherRequests = [];
-    for (const request of publicDeviceRequests.values()) {
+    for (const product of completedCampaigns) featured.delete(product);
+    for (const request of activeDevices.rows.values()) {
       const product = dnsProductId(request.dns_url);
+      if (completedCampaigns.has(product)) continue;
       const campaign = featuredByProduct.get(product);
       if (!campaign) {
         otherRequests.push(request);
         continue;
       }
-      if (featured.get(product) !== campaign || !deviceTypes.has(request.device_category) ||
-          !Number.isInteger(request.goal) || request.goal <= 0) continue;
+      if (featured.get(product) !== campaign || !deviceTypes.has(request.device_category)) continue;
+      if (!Number.isInteger(request.goal) || request.goal <= 0) {
+        featured.set(product, { ...campaign, request_status: request.request_status });
+        continue;
+      }
 
       const useBundledPayment = !request.fund_qr_path && (request.raised_amount ?? 0) < request.goal;
       featured.set(product, {
@@ -290,43 +341,69 @@
         fundPaymentUrl: useBundledPayment ? campaign.fundPaymentUrl : undefined,
       });
     }
-    deviceList.replaceChildren(...[...featured.values(), ...otherRequests].map(deviceCard).filter(Boolean));
+    return [...featured.values(), ...otherRequests];
   }
 
-  async function loadDeviceRequests(append = false) {
-    if (!deviceList || (!previewMode && !client)) return;
+  function readDevicePage(completed, cursor = null, products = null) {
+    if (legacyDeviceRequests) {
+      return completed ? { data: [] } : client.rpc("medved_device_requests", {
+        p_limit: pageSize, p_after: cursor?.id ?? null, p_before: cursor?.created_at ?? null,
+      });
+    }
+    return client.rpc("medved_device_requests_by_status", {
+      p_completed: completed, p_limit: pageSize,
+      p_before_id: cursor?.id ?? null, p_before_at: cursor?.created_at ?? null,
+      ...(products ? { p_product_ids: products } : {}),
+    });
+  }
+
+  async function loadDeviceRequests(appendTo = null) {
+    if (!activeDevices.list || (!previewMode && !client)) return;
     const request = ++deviceRequest;
-    deviceMore.disabled = true;
+    const pages = appendTo ? [appendTo] : [activeDevices, completedDevices];
+    for (const page of [activeDevices, completedDevices]) if (page.more) page.more.disabled = true;
     try {
-      const { data, error } = previewMode
-        ? { data: previewTickets.filter((ticket) => ticket.device_category).map((ticket) => ({
-            ...ticket, goal: ticket.manual_fund_goal,
-          })) }
-        : await client.rpc("medved_device_requests", {
-            p_limit: pageSize,
-            p_after: append ? deviceCursor?.id ?? null : null,
-            p_before: append ? deviceCursor?.created_at ?? null : null,
-          });
-      if (request !== deviceRequest) return;
-      if (error) throw error;
+      const products = [...featuredByProduct.keys()];
+      let results;
       if (previewMode) {
-        deviceList.replaceChildren(...data.map(deviceCard).filter(Boolean));
+        const published = previewTickets.filter((ticket) => ticket.device_category &&
+          (ticket.request_status || ticket.manual_fund_goal > 0));
+        results = pages.map((page) => ({ data: published.filter((ticket) =>
+          (ticket.request_status === "added") === page.completed).map((ticket) => ({ ...ticket, goal: ticket.manual_fund_goal })) }));
       } else {
-        if (!append) publicDeviceRequests.clear();
-        for (const item of data) publicDeviceRequests.set(item.id, item);
-        drawPublicDeviceRequests();
+        const pending = pages.map((page) => readDevicePage(page.completed, appendTo ? page.cursor : null));
+        if (!appendTo) pending.push(readDevicePage(true, null, products));
+        results = await Promise.all(pending);
+        if (request !== deviceRequest) return;
+        if (!appendTo && results[0].error?.code === "PGRST202") {
+          legacyDeviceRequests = true;
+          results = [await readDevicePage(false), { data: [] }, { data: [] }];
+        }
       }
-      deviceCursor = data.at(-1) ?? null;
-      deviceMore.hidden = previewMode || data.length < pageSize;
-      notice(deviceStatus, deviceList.children.length ? "" : "Заявок пока нет.");
+      if (request !== deviceRequest) return;
+      if (results.some((result) => result.error || !Array.isArray(result.data))) throw new Error("Unavailable device requests");
+      if (!appendTo) completedCampaigns = new Set((results[2]?.data ?? []).map((item) => dnsProductId(item.dns_url)));
+      pages.forEach((page, index) => {
+        const { data } = results[index];
+        if (!appendTo) page.rows.clear();
+        for (const item of data) page.rows.set(item.id, item);
+        page.cursor = data.at(-1) ?? null;
+        if (page.more) page.more.hidden = previewMode || data.length < pageSize;
+      });
+      activeDevices.list.replaceChildren(...currentDeviceRequests().map(deviceCard).filter(Boolean));
+      completedDevices.list?.replaceChildren(...[...completedDevices.rows.values()].map(completedDeviceCard));
+      if (deviceHistory) deviceHistory.hidden = !completedDevices.rows.size;
+      notice(deviceStatus, activeDevices.list.children.length ? "" : "Открытых заявок пока нет.");
     } catch {
       if (request === deviceRequest) notice(deviceStatus, "Не удалось загрузить заявки.", true);
     } finally {
-      if (request === deviceRequest) deviceMore.disabled = false;
+      if (request === deviceRequest) {
+        for (const page of [activeDevices, completedDevices]) if (page.more) page.more.disabled = false;
+      }
     }
   }
 
-  deviceMore?.addEventListener("click", () => void loadDeviceRequests(true));
+  for (const page of [activeDevices, completedDevices]) page.more?.addEventListener("click", () => void loadDeviceRequests(page));
   window.addEventListener("hashchange", () => {
     if (window.location.hash === "#collection") void loadDeviceRequests();
   });
@@ -547,11 +624,11 @@
     syncTicketFields(form);
   }
 
-  function setViewer(session) {
+  function setViewer(session, ownerAuthorized = false) {
     const user = session?.user ?? null;
     if (viewer?.id === user?.id) return;
     viewer = user;
-    isOwner = previewMode && user?.id === previewOwnerId;
+    isOwner = ownerAuthorized || (previewMode && user?.id === previewOwnerId);
     notificationEmail?.setAccount(user, client);
     updateAuthButtons();
     guest.hidden = Boolean(user);
@@ -572,6 +649,13 @@
     clearImages();
     threadList.replaceChildren();
     more.hidden = true;
+    if (ownerFeatured) {
+      ownerFeatured.hidden = !isOwner;
+      ownerFeaturedList.replaceChildren();
+      notice(ownerFeaturedStatus, "");
+      if (!isOwner) ownerFeatured.open = false;
+      else if (ownerFeatured.open) void loadOwnerFeaturedDevices();
+    }
     if (user) void loadThreads();
   }
 
@@ -623,7 +707,7 @@
         });
         resetTicketForm(form);
         if (kind === "wish") {
-          notice(status, "Заявка появилась во вкладке «Заявки на добавление».");
+          notice(status, "Заявка отправлена. После проверки она появится во вкладке «Заявки на добавление».");
           void loadDeviceRequests();
         } else {
           notice(status, "Пробное обращение добавлено в личный кабинет.");
@@ -655,7 +739,7 @@
         resetTicketForm(form);
         if (kind === "wish") {
           void loadDeviceRequests();
-          notice(status, "Заявка появилась во вкладке «Заявки на добавление».");
+          notice(status, "Заявка отправлена. После проверки она появится во вкладке «Заявки на добавление».");
         } else {
           notice(status, "Обращение отправлено. Ответ появится в личном кабинете.");
         }
@@ -817,7 +901,10 @@
           if (ownerEdit) {
             const wasIncomplete = deviceDetails.hidden;
             showThreadDevice(thread, deviceDetails);
-            if (wasIncomplete) addDeviceFundForm(thread, article, actions);
+            if (wasIncomplete) {
+              addDeviceFundForm(thread, article, actions);
+              addDeviceStatusForm(thread, article, actions);
+            }
           }
           closeEditor();
           notice(threadStatus, "Изменения сохранены.");
@@ -929,6 +1016,136 @@
       }
     });
     article.append(form);
+  }
+
+  async function loadOwnerFeaturedDevices() {
+    const ownerId = viewer?.id;
+    if (!isOwner || !ownerId || featuredLoading || ownerFeaturedList.children.length) return;
+    featuredLoading = true;
+    notice(ownerFeaturedStatus, "Загружаем целевые сборы…");
+    try {
+      const { data, error } = await client.rpc("medved_owner_featured_devices");
+      if (viewer?.id !== ownerId || !isOwner) return;
+      if (error || !Array.isArray(data)) throw error ?? new Error("Unavailable featured devices");
+      ownerFeaturedList.replaceChildren(...data.map((campaign) => {
+        const card = node("article", "support-thread");
+        const state = node("p", "device-request-state", deviceStates.get(campaign.request_status) ?? "Сбор открыт");
+        const actions = node("div", "support-thread-actions");
+        card.append(node("h4", "", campaign.title), state, actions);
+        addDeviceStatusForm(campaign, card, actions, state);
+        return card;
+      }));
+      notice(ownerFeaturedStatus, data.length ? "" : "Целевых сборов пока нет.");
+    } catch (error) {
+      if (viewer?.id !== ownerId || !isOwner) return;
+      notice(ownerFeaturedStatus, error?.code === "PGRST202"
+        ? "Чтобы управлять целевыми сборами, примените миграцию в Supabase."
+        : "Не удалось загрузить целевые сборы. Попробуйте открыть раздел ещё раз.", true);
+    } finally {
+      featuredLoading = false;
+    }
+  }
+
+  ownerFeatured?.addEventListener("toggle", () => {
+    if (ownerFeatured.open) void loadOwnerFeaturedDevices();
+  });
+
+  function addDeviceStatusForm(thread, article, actions, featuredState = null) {
+    if (!previewMode && !Object.hasOwn(thread, "request_status")) return;
+    const form = node("form", "support-edit-form");
+    const open = node("button", "button button-small button-outline", "Статус заявки");
+    const state = node("select");
+    const stateLabel = node("label", "", "Статус");
+    const summary = node("textarea");
+    const summaryLabel = node("label", "", "Какая поддержка добавлена");
+    const url = node("input");
+    const urlLabel = node("label", "", "Ссылка на страницу или инструкцию (необязательно)");
+    const save = node("button", "button button-small button-solid", "Сохранить статус");
+    const note = node("p", "support-status");
+    note.setAttribute("role", "status");
+    open.type = "button";
+    open.setAttribute("aria-expanded", "false");
+    save.type = "submit";
+    state.setAttribute("aria-label", "Статус");
+    summary.rows = 3;
+    summary.maxLength = 600;
+    url.maxLength = 500;
+    url.placeholder = "/devices/…";
+    const defaultLabel = featuredState ? "По умолчанию" : thread.manual_fund_goal > 0 ? "Без статуса" : "На рассмотрении";
+    for (const [value, label] of [["", defaultLabel], ...deviceStates]) {
+      const option = node("option", "", label);
+      option.value = value;
+      state.append(option);
+    }
+    state.value = thread.request_status ?? "";
+    summary.value = thread.completion_summary ?? "";
+    url.value = thread.completion_url ?? "";
+    stateLabel.append(state);
+    summaryLabel.append(summary);
+    urlLabel.append(url);
+    const fields = node("div", "support-edit-form");
+    fields.append(summaryLabel, urlLabel);
+    const submitRow = node("div", "support-thread-actions");
+    submitRow.append(save);
+    form.append(stateLabel, fields, submitRow, note);
+    form.hidden = true;
+    actions.append(open);
+    article.append(form);
+
+    function updateCompletionFields() {
+      fields.hidden = state.value !== "added";
+      summary.required = !fields.hidden;
+    }
+    updateCompletionFields();
+    state.addEventListener("change", updateCompletionFields);
+    open.addEventListener("click", () => {
+      form.hidden = !form.hidden;
+      open.setAttribute("aria-expanded", String(!form.hidden));
+      if (!form.hidden) state.focus();
+    });
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const ownerId = viewer?.id;
+      if (!isOwner || !ownerId || form.hidden || article.dataset.busy) return;
+      const nextState = state.value || null;
+      const complete = nextState === "added";
+      const text = complete ? summary.value.trim() : null;
+      const rawUrl = complete ? url.value.trim() : "";
+      const path = rawUrl ? completionPath(rawUrl) : null;
+      if ((complete && !text) || (rawUrl && !path)) {
+        notice(note, "Укажите, какая поддержка добавлена. Для ссылки используйте страницу этого сайта.", true);
+        return;
+      }
+      const controls = [state, summary, url, save];
+      article.dataset.busy = "true";
+      controls.forEach((control) => { control.disabled = true; });
+      notice(note, "Сохраняем статус…");
+      try {
+        let updated = { request_status: nextState, completion_summary: text, completion_url: path };
+        if (!previewMode) {
+          const args = { p_status: nextState, p_summary: text, p_url: path };
+          const { data, error } = featuredState
+            ? await client.rpc("medved_set_featured_device_status", { ...args, p_product_id: thread.product_id })
+            : await client.rpc("medved_set_device_request_status", { ...args, p_thread_id: thread.id });
+          if (error) throw error;
+          if (featuredState && data) updated = data;
+        }
+        if (viewer?.id !== ownerId || !isOwner) return;
+        Object.assign(thread, updated);
+        state.value = thread.request_status ?? "";
+        summary.value = thread.completion_summary ?? "";
+        url.value = thread.completion_url ?? "";
+        updateCompletionFields();
+        if (featuredState) featuredState.textContent = deviceStates.get(thread.request_status) ?? "Сбор открыт";
+        notice(note, "Статус сохранён.");
+        void loadDeviceRequests();
+      } catch {
+        if (viewer?.id === ownerId) notice(note, "Не удалось сохранить статус заявки.", true);
+      } finally {
+        delete article.dataset.busy;
+        controls.forEach((control) => { control.disabled = false; });
+      }
+    });
   }
 
   function addDeviceFundForm(thread, article, actions) {
@@ -1128,10 +1345,22 @@
       if (isOwner) addReplyForm(thread, article, actions);
       if (!isOwner || deviceDetails) addEditForm(thread, article, actions, { heading, description, deviceDetails });
       if (isOwner || thread.medved_replies.length === 0) addDeleteAction(thread, article, actions);
-      if (isOwner && deviceDetails && !deviceDetails.hidden) addDeviceFundForm(thread, article, actions);
+      if (isOwner && deviceDetails && !deviceDetails.hidden) {
+        addDeviceFundForm(thread, article, actions);
+        addDeviceStatusForm(thread, article, actions);
+      }
       return article;
     });
     threadList.replaceChildren(...cards);
+  }
+
+  async function readThreads(offset) {
+    const fields = "id,kind,title,body,created_at,attachment_path,device_category,dns_url,manual_fund_goal,raised_amount,fund_qr_path,medved_replies(body,created_at,author_name)";
+    const query = (select) => client.from("medved_threads").select(select)
+      .order("created_at", { ascending: false }).order("id", { ascending: false })
+      .range(offset, offset + pageSize - 1);
+    const result = await query(`${fields},request_status,completion_summary,completion_url`);
+    return ["42703", "PGRST204"].includes(result.error?.code) ? query(fields) : result;
   }
 
   async function loadThreads(append = false) {
@@ -1146,10 +1375,7 @@
         ownerSettings ? client.rpc("medved_is_owner") : { data: previewOwner },
         previewMode
           ? { data: previewTickets.filter(ticket => previewOwner || !ticket.previewCampaign).slice(offset, offset + pageSize) }
-          : client.from("medved_threads")
-            .select("id,kind,title,body,created_at,attachment_path,device_category,dns_url,manual_fund_goal,raised_amount,fund_qr_path,medved_replies(body,created_at,author_name)")
-            .order("created_at", { ascending: false }).order("id", { ascending: false })
-            .range(offset, offset + pageSize - 1),
+          : readThreads(offset),
       ]);
       if (request !== inboxRequest) return;
       if (role.error || result.error) throw role.error ?? result.error;
@@ -1183,18 +1409,15 @@
       void loadDeviceRequests();
       return;
     }
-    if (deviceList) {
-      drawPublicDeviceRequests();
-      notice(deviceStatus, "");
-    }
-    const usablePage = ownerSettings ? ownerSettings.isLocalPanel() : protocol === "https:";
+    const usablePage = ownerSettings ? (ownerSettings.isOwnerPanel?.() ?? ownerSettings.isLocalPanel()) : protocol === "https:";
     const validConfig = /^https:\/\/[a-z\d-]+\.supabase\.co\/?$/i.test(config.projectUrl ?? "") &&
       /^sb_publishable_[a-z\d_-]+$/i.test(config.publishableKey ?? "");
     if (!usablePage || !validConfig) {
       const locationMessage = ownerSettings
-        ? "Откройте настройки через «Настройки владельца.cmd»."
+        ? "Откройте кабинет владельца на сайте или через «Настройки владельца.cmd»."
         : "Вход доступен на опубликованной странице сайта.";
       notice(authStatus, !usablePage ? locationMessage : "Вход пока не подключён.");
+      if (deviceStatus) notice(deviceStatus, "Не удалось загрузить заявки.", true);
       return;
     }
     try {
@@ -1215,7 +1438,7 @@
       if (ownerSettings) {
         const result = await ownerSettings.completeSignIn(client);
         if (result.message) notice(authStatus, result.message, true);
-        else if (result.session) setViewer(result.session);
+        else if (result.session) setViewer(result.session, true);
         else if (ownerSettings.consumeLaunchRequest()) await beginOwnerSignIn();
         return;
       }
@@ -1226,6 +1449,7 @@
       if (vkLogin && !vkSettings) notice(authStatus, "Вход через VK ID пока не подключён.");
       else if (authCallback) await completeVkLogin();
     } catch {
+      if (deviceStatus && !client) notice(deviceStatus, "Не удалось загрузить заявки.", true);
       notice(authStatus, authCallback ? "Не удалось войти через VK ID. Попробуйте ещё раз." : "Не удалось открыть аккаунт. Попробуйте ещё раз.", true);
     } finally {
       authBusy = false;

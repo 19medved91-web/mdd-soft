@@ -7,6 +7,10 @@
   const deck = story.querySelector(".hero-deck");
   const track = story.querySelector(".hero-track");
   const slides = [...story.querySelectorAll(".hero-slide")];
+  const controls = story.querySelector(".hero-controls");
+  const previous = controls?.querySelector("[data-hero-previous]");
+  const next = controls?.querySelector("[data-hero-next]");
+  const position = controls?.querySelector("[data-hero-position]");
   const header = document.querySelector(".site-header");
   const desktopGallery = window.matchMedia("(min-width: 54rem) and (min-aspect-ratio: 6/5) and (min-height: 31rem)");
   const last = slides.length - 1;
@@ -14,6 +18,15 @@
   let deckWidth = 0;
   let frame = 0;
   let active = -1;
+
+  function loadSlide(index) {
+    const image = slides[index].querySelector("img");
+    if (image.loading === "lazy") {
+      image.fetchPriority = "auto";
+      image.loading = "eager";
+    }
+  }
+
   function draw() {
     frame = 0;
     if (!story.clientWidth) return;
@@ -22,6 +35,8 @@
       ? clamp((header.getBoundingClientRect().bottom - story.getBoundingClientRect().top) / travel, 1) * last
       : clamp(deck.scrollLeft / (deck.clientWidth || 1), last);
     track.style.setProperty("--hero-shift", `${pinned ? -progress * 100 : 0}%`);
+    loadSlide(Math.floor(progress));
+    if (!Number.isInteger(progress)) loadSlide(Math.ceil(progress));
 
     for (const [index, slide] of slides.entries()) {
       const offset = index - progress;
@@ -34,6 +49,11 @@
     if (closest === active) return;
     active = closest;
     slides.forEach((slide, index) => slide.setAttribute("aria-hidden", String(index !== active)));
+    if (controls) {
+      previous.disabled = active === 0;
+      next.disabled = active === last;
+      position.textContent = `${active + 1} / ${slides.length}`;
+    }
   }
 
   function requestDraw() {
@@ -46,6 +66,7 @@
     if (!story.clientWidth) return;
     const room = window.innerHeight - top;
     const pinned = desktopGallery.matches && !motion.matches && room >= 440;
+    if (controls) controls.hidden = pinned;
     story.style.setProperty("--hero-pin-top", `${top}px`);
     const travelPerSlide = Math.max(290, Math.min(590, room * .7));
     travel = Math.round(travelPerSlide * Math.max(1, last));
@@ -61,11 +82,9 @@
     requestDraw();
   }
 
-  deck.addEventListener("keydown", (event) => {
-    const targets = { ArrowLeft: active - 1, ArrowRight: active + 1, Home: 0, End: last };
-    if (!Object.hasOwn(targets, event.key)) return;
-    event.preventDefault();
-    const index = clamp(targets[event.key], last);
+  function goToSlide(target) {
+    const index = clamp(target, last);
+    loadSlide(index);
     const behavior = motion.matches ? "instant" : "smooth";
     if (story.hasAttribute("data-scroll-story")) {
       const start = scrollY + story.getBoundingClientRect().top - header.offsetHeight;
@@ -73,7 +92,16 @@
     } else {
       deck.scrollTo({ left: deck.clientWidth * index, behavior });
     }
+  }
+
+  deck.addEventListener("keydown", (event) => {
+    const targets = { ArrowLeft: active - 1, ArrowRight: active + 1, Home: 0, End: last };
+    if (!Object.hasOwn(targets, event.key)) return;
+    event.preventDefault();
+    goToSlide(targets[event.key]);
   });
+  previous?.addEventListener("click", () => goToSlide(active - 1));
+  next?.addEventListener("click", () => goToSlide(active + 1));
 
   const size = new ResizeObserver(measure);
   size.observe(stage);

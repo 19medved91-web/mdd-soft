@@ -9,18 +9,18 @@
   <title>Центр управления МЕДВЕДЬ — периферия под ваши настройки</title>
   <link rel="canonical" href="https://mdd-soft.ru/">
   <link rel="icon" href="assets/brand-icon.png" type="image/png">
-  <link rel="stylesheet" href="styles.css?v=overview-cooperation">
+  <link rel="stylesheet" href="styles.css?v=gallery-request-status">
   <link rel="stylesheet" href="theme-preview.css?v=overview-cooperation">
   <link rel="stylesheet" href="assets/cookie-notice.css">
   <script src="assets/analytics-config.js" defer></script>
   <script src="assets/site-analytics.js" defer></script>
   <script src="assets/cookie-notice.js" defer></script>
-  <script defer src="showcase.js"></script>
+  <script defer src="showcase.js?v=gallery-request-status"></script>
   <script defer src="app.js?v=lighting-layers"></script>
   <script defer src="support-config.js"></script>
   <script defer src="email-auth.js"></script>
   <script defer src="notification-email.js"></script>
-  <script defer src="support.js"></script>
+  <script defer src="support.js?v=featured-device-status"></script>
   <script defer src="theme-scenes.js"></script>
 </head>
 <body>
@@ -78,16 +78,21 @@
                 <img src="assets/screens/keyboard/device.png" data-light-src="assets/screens/keyboard/device-light.png" data-dark-src="assets/screens/keyboard/device.png" width="3840" height="2160" alt="Стартовый экран KD87A и NumPad" fetchpriority="high">
               </figure>
               <figure class="hero-slide">
-                <img src="assets/screens/mouse/device.png" data-light-src="assets/screens/mouse/device-light.png" data-dark-src="assets/screens/mouse/device.png" width="3840" height="2160" alt="Стартовый экран Logitech G502" decoding="async">
+                <img src="assets/screens/mouse/device.png" data-light-src="assets/screens/mouse/device-light.png" data-dark-src="assets/screens/mouse/device.png" width="3840" height="2160" alt="Стартовый экран Logitech G502" loading="lazy" fetchpriority="low" decoding="async">
               </figure>
               <figure class="hero-slide">
-                <img src="assets/screens/headset/device.png" data-light-src="assets/screens/headset/device-light.png" data-dark-src="assets/screens/headset/device.png" width="3840" height="2160" alt="Стартовый экран Dark Project HS5 v2" decoding="async">
+                <img src="assets/screens/headset/device.png" data-light-src="assets/screens/headset/device-light.png" data-dark-src="assets/screens/headset/device.png" width="3840" height="2160" alt="Стартовый экран Dark Project HS5 v2" loading="lazy" fetchpriority="low" decoding="async">
               </figure>
               <figure class="hero-slide">
-                <img src="assets/screens/panel/device.png" data-light-src="assets/screens/panel/device-light.png" data-dark-src="assets/screens/panel/device.png" width="3840" height="2160" alt="Стартовый экран Thermalright Trofeo Vision" decoding="async">
+                <img src="assets/screens/panel/device.png" data-light-src="assets/screens/panel/device-light.png" data-dark-src="assets/screens/panel/device.png" width="3840" height="2160" alt="Стартовый экран Thermalright Trofeo Vision" loading="lazy" fetchpriority="low" decoding="async">
               </figure>
             </div>
           </div>
+        </div>
+        <div class="hero-controls" aria-label="Смена скриншота" role="group" hidden>
+          <button class="button button-small button-outline" type="button" data-hero-previous aria-controls="hero-deck" aria-label="Предыдущий скриншот">&larr;</button>
+          <span data-hero-position role="status" aria-label="Текущий скриншот">1 / 4</span>
+          <button class="button button-small button-outline" type="button" data-hero-next aria-controls="hero-deck" aria-label="Следующий скриншот">&rarr;</button>
         </div>
       </div>
     </section>
@@ -304,9 +309,14 @@
           <a class="button button-outline" href="#requests">Предложить устройство</a>
         </div>
         <div class="device-requests-body">
-          <p class="support-status device-requests-status" data-device-status role="status">Заявок пока нет.</p>
+          <p class="support-status device-requests-status" data-device-status role="status">Загружаем заявки…</p>
           <div class="device-request-list" data-device-list></div>
           <button type="button" class="button button-small button-outline support-more" data-device-more hidden>Показать ещё</button>
+          <section class="device-requests-history" aria-labelledby="device-requests-history-title" data-device-history hidden>
+            <h3 id="device-requests-history-title">Добавлено по просьбе пользователей</h3>
+            <div class="device-request-list" data-completed-device-list></div>
+            <button type="button" class="button button-small button-outline support-more" data-completed-device-more hidden>Показать ещё добавленные устройства</button>
+          </section>
         </div>
       </div>
     </section>
@@ -502,7 +512,7 @@
                 <legend class="email-auth-title" data-email-verify-title>Подтверждение почты</legend>
                 <p class="support-hint" data-email-verify-note>Введите код из письма.</p>
                 <label>Электронная почта<input type="email" name="email" autocomplete="email" autocapitalize="none" spellcheck="false" maxlength="254" required></label>
-                <label>Код из письма<input type="text" name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" minlength="6" maxlength="6" required></label>
+                <label>Код из письма<input type="text" name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6,10}" minlength="6" maxlength="10" required></label>
                 <button class="button button-solid" type="submit">Подтвердить код</button>
                 <button class="text-link email-mode" type="button" data-email-resend>Отправить код ещё раз</button>
               </fieldset>
