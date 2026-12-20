@@ -10,7 +10,7 @@
   <link rel="stylesheet" href="styles.css?v=owner-directory">
   <script defer src="support-config.js"></script>
   <script defer src="owner.js?v=owner-directory"></script>
-  <script defer src="support.js?v=owner-directory"></script>
+  <script defer src="support.js?v=owner-management-tabs"></script>
 </head>
 <body>
   <main>
@@ -33,7 +33,6 @@
         <div class="info-card support-inbox" data-auth-member hidden>
           <div class="support-inbox-header">
             <div>
-              <h3>Обращения</h3>
               <p data-account-name></p>
             </div>
             <div class="support-inbox-actions">
@@ -41,28 +40,33 @@
               <button type="button" class="button button-small button-outline" data-signout>Выйти</button>
             </div>
           </div>
-          <div class="start-guides support-notes">
-            <details data-owner-user-directory>
-              <summary>Зарегистрированные пользователи</summary>
-              <form class="support-edit-form" method="post" data-owner-directory-search>
-                <label><span>Имя, почта, VK ID или ID аккаунта</span><input type="search" name="query" maxlength="254" autocomplete="off"></label>
-                <div class="support-inbox-actions">
-                  <button type="submit" class="button button-small button-outline">Найти</button>
-                </div>
-              </form>
-              <p class="support-status" data-owner-directory-status role="status"></p>
-              <div class="support-thread-list" data-owner-directory-list></div>
-              <button type="button" class="button button-small button-outline support-more" data-owner-directory-more hidden>Показать ещё</button>
-            </details>
-            <details data-owner-featured hidden>
-              <summary>Целевые сборы</summary>
-              <div class="support-thread-list" data-owner-featured-list></div>
-              <p class="support-status" data-owner-featured-status role="status"></p>
-            </details>
+          <div class="support-thread-actions" role="tablist" aria-label="Разделы кабинета владельца" data-owner-tabs hidden>
+            <button type="button" class="button button-small button-solid" role="tab" id="owner-threads-tab" aria-selected="true" aria-controls="owner-threads-panel">Обращения</button>
+            <button type="button" class="button button-small button-outline" role="tab" id="owner-featured-tab" aria-selected="false" aria-controls="owner-featured-panel" tabindex="-1">Целевые сборы</button>
           </div>
-          <p class="support-status" data-thread-status role="status"></p>
-          <div class="support-thread-list" data-thread-list></div>
-          <button type="button" class="button button-small button-outline support-more" data-thread-more hidden>Показать ещё</button>
+          <div id="owner-threads-panel" role="tabpanel" aria-labelledby="owner-threads-tab">
+            <div class="start-guides support-notes">
+              <details data-owner-user-directory>
+                <summary>Зарегистрированные пользователи</summary>
+                <form class="support-edit-form" method="post" data-owner-directory-search>
+                  <label><span>Имя, почта, VK ID или ID аккаунта</span><input type="search" name="query" maxlength="254" autocomplete="off"></label>
+                  <div class="support-inbox-actions">
+                    <button type="submit" class="button button-small button-outline">Найти</button>
+                  </div>
+                </form>
+                <p class="support-status" data-owner-directory-status role="status"></p>
+                <div class="support-thread-list" data-owner-directory-list></div>
+                <button type="button" class="button button-small button-outline support-more" data-owner-directory-more hidden>Показать ещё</button>
+              </details>
+            </div>
+            <p class="support-status" data-thread-status role="status"></p>
+            <div class="support-thread-list" data-thread-list></div>
+            <button type="button" class="button button-small button-outline support-more" data-thread-more hidden>Показать ещё</button>
+          </div>
+          <div id="owner-featured-panel" role="tabpanel" aria-labelledby="owner-featured-tab" data-owner-featured hidden>
+            <p class="support-status" data-owner-featured-status role="status"></p>
+            <div class="support-thread-list" data-owner-featured-list></div>
+          </div>
         </div>
       </div>
     </section>

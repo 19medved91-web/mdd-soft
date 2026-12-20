@@ -76,6 +76,8 @@
   const ticketBack = document.querySelector("[data-ticket-back]");
   const deviceStatus = document.querySelector("[data-device-status]");
   const deviceHistory = document.querySelector("[data-device-history]");
+  const ownerTabList = document.querySelector("[data-owner-tabs]");
+  const ownerTabs = [...(ownerTabList?.querySelectorAll('[role="tab"]') ?? [])];
   const ownerFeatured = document.querySelector("[data-owner-featured]");
   const ownerFeaturedList = ownerFeatured?.querySelector("[data-owner-featured-list]");
   const ownerFeaturedStatus = ownerFeatured?.querySelector("[data-owner-featured-status]");
@@ -624,6 +626,32 @@
     syncTicketFields(form);
   }
 
+  function selectOwnerTab(activeTab) {
+    if (!isOwner || !ownerTabs.includes(activeTab)) return;
+    const activePanel = activeTab.getAttribute("aria-controls");
+    for (const tab of ownerTabs) {
+      const selected = tab === activeTab;
+      tab.setAttribute("aria-selected", String(selected));
+      tab.tabIndex = selected ? 0 : -1;
+      tab.classList.toggle("button-solid", selected);
+      tab.classList.toggle("button-outline", !selected);
+      document.getElementById(tab.getAttribute("aria-controls")).hidden = !selected;
+    }
+    if (refresh) refresh.hidden = activePanel !== "owner-threads-panel";
+    if (activePanel === ownerFeatured?.id) void loadOwnerFeaturedDevices();
+  }
+
+  ownerTabs.forEach((tab, index) => {
+    tab.addEventListener("click", () => selectOwnerTab(tab));
+    tab.addEventListener("keydown", (event) => {
+      const count = ownerTabs.length;
+      const target = { ArrowRight: (index + 1) % count, ArrowLeft: (index + count - 1) % count, Home: 0, End: count - 1 }[event.key];
+      if (!Number.isInteger(target)) return;
+      event.preventDefault();
+      ownerTabs[target].focus();
+    });
+  });
+
   function setViewer(session, ownerAuthorized = false) {
     const user = session?.user ?? null;
     if (viewer?.id === user?.id) return;
@@ -650,11 +678,17 @@
     threadList.replaceChildren();
     more.hidden = true;
     if (ownerFeatured) {
-      ownerFeatured.hidden = !isOwner;
       ownerFeaturedList.replaceChildren();
       notice(ownerFeaturedStatus, "");
-      if (!isOwner) ownerFeatured.open = false;
-      else if (ownerFeatured.open) void loadOwnerFeaturedDevices();
+      if (ownerTabList) {
+        ownerTabList.hidden = !isOwner;
+        ownerFeatured.hidden = true;
+        if (isOwner) selectOwnerTab(ownerTabs[0]);
+      } else {
+        ownerFeatured.hidden = !isOwner;
+        if (!isOwner) ownerFeatured.open = false;
+        else if (ownerFeatured.open) void loadOwnerFeaturedDevices();
+      }
     }
     if (user) void loadThreads();
   }
@@ -1039,14 +1073,14 @@
     } catch (error) {
       if (viewer?.id !== ownerId || !isOwner) return;
       notice(ownerFeaturedStatus, error?.code === "PGRST202"
-        ? "Чтобы управлять целевыми сборами, примените миграцию в Supabase."
+        ? "Для управления целевыми сборами нужна миграция 202612150006 в Supabase."
         : "Не удалось загрузить целевые сборы. Попробуйте открыть раздел ещё раз.", true);
     } finally {
       featuredLoading = false;
     }
   }
 
-  ownerFeatured?.addEventListener("toggle", () => {
+  if (!ownerTabList) ownerFeatured?.addEventListener("toggle", () => {
     if (ownerFeatured.open) void loadOwnerFeaturedDevices();
   });
 
@@ -1379,6 +1413,12 @@
       ]);
       if (request !== inboxRequest) return;
       if (role.error || result.error) throw role.error ?? result.error;
+      if (ownerSettings && role.data !== true) {
+        setViewer(null);
+        void client.auth.signOut({ scope: "local" }).catch(() => {});
+        notice(authStatus, "Вход доступен только владельцу проекта.", true);
+        return;
+      }
       isOwner = role.data === true;
       accountName.textContent = isOwner ? "Медведь" : viewer.user_metadata?.display_name || "Личный кабинет";
       if (accountLink) accountLink.textContent = isOwner ? "Обращения" : "Мои обращения";
