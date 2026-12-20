@@ -180,18 +180,24 @@
       article.append(metadata);
       const canRemove = account.can_remove === true && account.provider === "email" && Boolean(account.email);
       const canBlock = block?.can_block === true && !account.removal_pending;
-      let blockState;
-      if (block) {
-        blockState = document.createElement("p");
-        blockState.className = "support-thread-meta";
-        blockState.textContent = "Аккаунт заблокирован";
-        blockState.hidden = block.blocked !== true;
-        article.append(blockState);
-      }
-      if (!openOwnerUser && !canRemove && !canBlock) return article;
+      const protectedAccount = block?.can_block === false;
+      const protectedReason = "Аккаунт владельца защищён.";
+      const blockReason = canBlock ? "" : account.removal_pending ? "Блокировка недоступна во время удаления."
+        : protectedAccount ? protectedReason : "Статус блокировки недоступен. Обновите список кнопкой «Найти».";
+      const removeReason = canRemove ? "" : protectedAccount ? protectedReason
+        : "Удаление доступно для аккаунтов, созданных на сайте по почте.";
+      const reasonId = `owner-account-actions-${account.user_id}`;
+
+      const blockState = document.createElement("p");
+      blockState.className = "support-thread-meta";
+      blockState.textContent = "Аккаунт заблокирован";
+      blockState.hidden = block?.blocked !== true;
+      article.append(blockState);
 
       const actions = document.createElement("div");
       actions.className = "support-thread-actions";
+      actions.setAttribute("role", "group");
+      actions.setAttribute("aria-label", `Управление аккаунтом ${accountName}`);
       article.append(actions);
       if (openOwnerUser) {
         const history = document.createElement("button");
@@ -201,12 +207,24 @@
         history.addEventListener("click", () => { if (active && !busy) openOwnerUser(account); });
         actions.append(history);
       }
-      if (canBlock) addBlockAction(account, block.blocked === true, blockState, actions);
-      if (!canRemove) return article;
+      actions.append(blockAction(account, block?.blocked === true, blockState, blockReason && reasonId));
       const button = document.createElement("button");
       button.type = "button";
       button.className = "button button-small button-outline";
       button.textContent = account.removal_pending ? "Завершить удаление" : "Удалить аккаунт";
+      actions.append(button);
+      if (blockReason || removeReason) {
+        const explanation = document.createElement("p");
+        explanation.id = reasonId;
+        explanation.className = "support-thread-meta";
+        explanation.textContent = [...new Set([blockReason, removeReason].filter(Boolean))].join(" ");
+        article.append(explanation);
+      }
+      if (!canRemove) {
+        button.disabled = true;
+        button.setAttribute("aria-describedby", reasonId);
+        return article;
+      }
       button.addEventListener("click", async () => {
         if (!active || busy || !window.confirm(`Удалить аккаунт ${account.email}? Будут удалены его обращения, ответы, скриншоты и заявки со сборами. Восстановить их будет нельзя.`)) return;
         setBusy(true);
@@ -245,11 +263,10 @@
           button.disabled = false;
         }
       });
-      actions.append(button);
       return article;
     }
 
-    function addBlockAction(account, blocked, state, actions) {
+    function blockAction(account, blocked, state, disabledReasonId) {
       const button = document.createElement("button");
       button.type = "button";
       button.className = "button button-small button-outline";
@@ -258,6 +275,11 @@
         button.textContent = blocked ? "Разблокировать" : "Заблокировать";
       }
       render();
+      if (disabledReasonId) {
+        button.disabled = true;
+        button.setAttribute("aria-describedby", disabledReasonId);
+        return button;
+      }
       button.addEventListener("click", async () => {
         if (!active || busy) return;
         setBusy(true);
@@ -276,7 +298,7 @@
           button.disabled = false;
         }
       });
-      actions.append(button);
+      return button;
     }
 
     function loadDirectory() {
