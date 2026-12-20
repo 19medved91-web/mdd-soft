@@ -1274,6 +1274,100 @@
     article.append(form);
   }
 
+  function showReplyEditDate(metadata, value) {
+    metadata.hidden = !value;
+    metadata.textContent = value ? `Изменено ${dateFormat.format(new Date(value))}` : "";
+  }
+
+  function addReplyEditor(reply, article, card, text, metadata) {
+    const actions = node("div", "support-thread-actions");
+    const edit = node("button", "button button-small button-outline", "Редактировать ответ");
+    const form = node("form", "support-edit-form");
+    const label = node("label", "", "Текст ответа");
+    const message = node("textarea");
+    const formActions = node("div", "support-thread-actions");
+    const save = node("button", "button button-small button-solid", "Сохранить");
+    const cancel = node("button", "button button-small button-outline", "Отмена");
+    const status = node("p", "support-status");
+    edit.type = cancel.type = "button";
+    save.type = "submit";
+    message.rows = 3;
+    message.maxLength = 4000;
+    message.required = true;
+    edit.setAttribute("aria-expanded", "false");
+    status.setAttribute("role", "status");
+    form.hidden = true;
+    actions.append(edit);
+    label.append(message);
+    formActions.append(save, cancel);
+    form.append(label, formActions);
+    card.append(actions, form, status);
+
+    edit.addEventListener("click", () => {
+      if (!form.hidden || article.dataset.busy) return;
+      message.value = reply.body;
+      notice(status, "");
+      form.hidden = false;
+      edit.setAttribute("aria-expanded", "true");
+      message.focus();
+    });
+    function closeEditor() {
+      form.hidden = true;
+      edit.setAttribute("aria-expanded", "false");
+      edit.focus();
+    }
+    cancel.addEventListener("click", () => {
+      notice(status, "");
+      closeEditor();
+    });
+
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const ownerId = viewer?.id;
+      if (!ownerId || !isOwner || form.hidden || article.dataset.busy) return;
+      const body = message.value.trim();
+      if (!body || body.length > 4000) {
+        notice(status, "Введите текст ответа до 4000 символов.", true);
+        return;
+      }
+      if (body === reply.body) {
+        closeEditor();
+        return;
+      }
+      article.dataset.busy = "true";
+      save.disabled = cancel.disabled = message.disabled = true;
+      notice(status, "Сохраняем ответ…");
+      try {
+        let updated = { body, edited_at: new Date().toISOString() };
+        if (!previewMode) {
+          const { data, error } = await client.rpc("medved_edit_reply", {
+            p_reply_id: reply.id, p_body: body, p_expected_edited_at: reply.edited_at ?? null,
+          });
+          if (error) throw error;
+          updated = Array.isArray(data) ? data[0] : data;
+          if (updated?.id !== reply.id || typeof updated.body !== "string" || !updated.edited_at) {
+            throw new Error("Missing updated reply");
+          }
+        }
+        if (viewer?.id !== ownerId || !isOwner) return;
+        reply.body = updated.body;
+        reply.edited_at = updated.edited_at;
+        text.textContent = reply.body;
+        showReplyEditDate(metadata, reply.edited_at);
+        closeEditor();
+        notice(status, "Ответ изменён.");
+      } catch (error) {
+        if (viewer?.id !== ownerId || !isOwner) return;
+        const conflict = error?.code === "40001" || error?.code === "P0002";
+        notice(status, conflict ? "Ответ уже изменён или удалён. Скопируйте свой текст и обновите обращения."
+          : "Не удалось сохранить ответ. Попробуйте ещё раз.", true);
+      } finally {
+        delete article.dataset.busy;
+        save.disabled = cancel.disabled = message.disabled = false;
+      }
+    });
+  }
+
   async function loadOwnerFeaturedDevices() {
     const ownerId = viewer?.id;
     if (!isOwner || !ownerId || featuredLoading || ownerFeaturedList.children.length) return;
@@ -1593,7 +1687,13 @@
       if (thread.attachment_path || thread.previewAttachment) showAttachment(thread, article);
       for (const reply of [...thread.medved_replies].sort((a, b) => a.created_at.localeCompare(b.created_at))) {
         const replyCard = node("div", "support-reply");
-        replyCard.append(node("strong", "", reply.author_name), node("p", "support-thread-body", reply.body));
+        const metadata = node("p", "support-thread-meta");
+        const text = node("p", "support-thread-body", reply.body);
+        showReplyEditDate(metadata, reply.edited_at);
+        replyCard.append(node("strong", "", reply.author_name), metadata, text);
+        if (isOwner && (previewMode || (reply.id && Object.hasOwn(reply, "edited_at")))) {
+          addReplyEditor(reply, article, replyCard, text, metadata);
+        }
         article.append(replyCard);
       }
       const actions = node("div", "support-thread-actions");
@@ -1611,15 +1711,20 @@
   }
 
   async function readThreads(offset, authorId) {
-    const fields = "id,kind,title,body,created_at,attachment_path,device_category,dns_url,manual_fund_goal,raised_amount,fund_qr_path,medved_replies(body,created_at,author_name)";
+    const fields = "id,kind,title,body,created_at,attachment_path,device_category,dns_url,manual_fund_goal,raised_amount,fund_qr_path";
+    const replyFields = "id,body,created_at,author_name";
+    const statusFields = "request_status,completion_summary,completion_url";
     const query = (select) => {
       const rows = client.from("medved_threads").select(select);
       const scopedRows = authorId ? rows.eq("user_id", authorId) : rows;
       return scopedRows.order("created_at", { ascending: false }).order("id", { ascending: false })
         .range(offset, offset + pageSize - 1);
     };
-    const result = await query(`${fields},request_status,completion_summary,completion_url`);
-    return ["42703", "PGRST204"].includes(result.error?.code) ? query(fields) : result;
+    const hasMissingColumn = ({ error }) => ["42703", "PGRST204"].includes(error?.code);
+    const result = await query(`${fields},${statusFields},medved_replies(${replyFields},edited_at)`);
+    if (!hasMissingColumn(result)) return result;
+    const withoutReplyEdit = await query(`${fields},${statusFields},medved_replies(${replyFields})`);
+    return hasMissingColumn(withoutReplyEdit) ? query(`${fields},medved_replies(${replyFields})`) : withoutReplyEdit;
   }
 
   async function loadThreads(append = false) {
