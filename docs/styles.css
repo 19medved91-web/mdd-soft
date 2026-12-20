@@ -717,6 +717,26 @@ figcaption {
 .notification-email [data-notification-status]:empty { margin-top: 0; }
 .notification-disable { margin-top: .8rem; }
 .support-thread-actions { display: flex; flex-wrap: wrap; gap: .45rem; margin-top: .8rem; }
+.owner-unread-count {
+  display: inline-grid;
+  place-items: center;
+  min-inline-size: 1.45rem;
+  min-block-size: 1.45rem;
+  margin-inline-start: .45rem;
+  padding: .1rem .35rem;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-size: .75rem;
+  font-weight: 700;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  vertical-align: middle;
+}
+.button-solid .owner-unread-count {
+  background: var(--accent-ink);
+  color: var(--accent);
+}
 .support-edit-form > label + label { margin-top: .55rem; }
 .support-more { margin-top: 1rem; }
 .support-thread-list { display: grid; gap: .85rem; margin-top: 1rem; }

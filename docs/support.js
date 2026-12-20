@@ -84,6 +84,7 @@
   const ownerPeopleMore = document.querySelector("[data-owner-people-more]");
   const ownerThreadView = document.querySelector("[data-owner-thread-view]");
   const ownerThreadPerson = document.querySelector("[data-owner-thread-person]");
+  const ownerUnreadTotal = document.querySelector("[data-owner-unread-total]");
   const ownerFeatured = document.querySelector("[data-owner-featured]");
   const ownerFeaturedList = ownerFeatured?.querySelector("[data-owner-featured-list]");
   const ownerFeaturedStatus = ownerFeatured?.querySelector("[data-owner-featured-status]");
@@ -140,6 +141,10 @@
   let ownerDirectoryComplete = false;
   let selectedOwnerPerson = null;
   let openOwnerDirectory;
+  let ownerUnread = { total: 0, by_user: {} };
+  let ownerUnreadRequest = 0;
+  let ownerUnreadTimer;
+  let ownerUnreadUnavailable = false;
   let deviceRequest = 0;
   let legacyDeviceRequests = false;
   let featuredLoading = false;
@@ -657,7 +662,12 @@
   }
 
   ownerTabs.forEach((tab, index) => {
-    tab.addEventListener("click", () => selectOwnerTab(tab));
+    tab.addEventListener("click", () => {
+      selectOwnerTab(tab);
+      if (tab !== ownerTabs[0] || !isOwner) return;
+      if (selectedOwnerPerson) void markVisibleOwnerThreadsRead([...threads.keys()]);
+      else void loadOwnerPeople();
+    });
     tab.addEventListener("keydown", (event) => {
       const count = ownerTabs.length;
       const target = { ArrowRight: (index + 1) % count, ArrowLeft: (index + count - 1) % count, Home: 0, End: count - 1 }[event.key];
@@ -665,6 +675,60 @@
       event.preventDefault();
       ownerTabs[target].focus();
     });
+  });
+
+  function renderOwnerUnreadBadges() {
+    if (!ownerUnreadTotal) return;
+    function render(badge, count) {
+      const visible = Number.isSafeInteger(count) && count > 0;
+      badge.hidden = !visible;
+      badge.textContent = visible ? String(count) : "";
+      badge.title = visible ? `Непрочитанных обращений: ${count}` : "";
+    }
+    render(ownerUnreadTotal, ownerUnread.total);
+    const tab = ownerUnreadTotal.closest("[role=tab]");
+    if (ownerUnreadTotal.hidden) tab.removeAttribute("aria-description");
+    else tab.setAttribute("aria-description", ownerUnreadTotal.title);
+    for (const badge of member.querySelectorAll("[data-owner-unread-id]")) {
+      render(badge, ownerUnread.by_user?.[badge.dataset.ownerUnreadId]);
+      badge.setAttribute("aria-label", badge.title);
+    }
+  }
+
+  async function refreshOwnerUnread() {
+    if (!ownerUnreadTotal || !isOwner || !viewer || document.hidden || ownerUnreadUnavailable) return;
+    const request = ++ownerUnreadRequest;
+    try {
+      const { data, error } = await client.rpc("medved_owner_unread_counts");
+      if (request !== ownerUnreadRequest) return;
+      if (error?.code === "PGRST202") ownerUnreadUnavailable = true;
+      if (error || !data) return;
+      ownerUnread = data;
+      renderOwnerUnreadBadges();
+    } catch {
+      // Keep the last count and retry on the next refresh.
+    }
+  }
+
+  async function markVisibleOwnerThreadsRead(ids) {
+    if (!ownerUnreadTotal || !isOwner || !viewer || !selectedOwnerPerson || !ids.length ||
+        ownerThreadView.closest("[hidden]") || document.hidden || ownerUnreadUnavailable) return;
+    const reader = viewer;
+    try {
+      for (let offset = 0; offset < ids.length && viewer === reader; offset += pageSize) {
+        const { error } = await client.rpc("medved_owner_mark_threads_read", { p_thread_ids: ids.slice(offset, offset + pageSize) });
+        if (error) break;
+      }
+      if (viewer === reader) void refreshOwnerUnread();
+    } catch {
+      // A network error leaves the messages unread for the next visit.
+    }
+  }
+
+  if (ownerUnreadTotal) document.addEventListener("visibilitychange", () => {
+    if (document.hidden) return;
+    void refreshOwnerUnread();
+    void markVisibleOwnerThreadsRead([...threads.keys()]);
   });
 
   function ownerPersonName(person) {
@@ -735,9 +799,17 @@
         button.setAttribute("aria-label", `Открыть обращения пользователя ${title}`);
         button.addEventListener("click", () => openOwnerUser(person));
         actions.append(button);
-        card.append(node("h4", "", title), node("p", "support-thread-meta", details.join(" · ")), actions);
+        const heading = node("h4", "", title);
+        const unread = node("span", "owner-unread-count");
+        unread.dataset.ownerUnreadId = id;
+        unread.setAttribute("role", "img");
+        unread.hidden = true;
+        heading.append(unread);
+        card.append(heading, node("p", "support-thread-meta", details.join(" · ")), actions);
         return card;
       }));
+      renderOwnerUnreadBadges();
+      void refreshOwnerUnread();
       notice(ownerPeopleStatus, ownerPeople.size ? "" : "Обращений пока нет.");
     } catch {
       if (request === ownerPeopleRequest) notice(ownerPeopleStatus, "Не удалось загрузить авторов. Нажмите «Обновить».", true);
@@ -781,6 +853,17 @@
     if (viewer?.id === user?.id) return;
     viewer = user;
     isOwner = ownerAuthorized || (previewMode && user?.id === previewOwnerId);
+    if (ownerUnreadTotal) {
+      clearInterval(ownerUnreadTimer);
+      ownerUnreadRequest++;
+      ownerUnreadUnavailable = false;
+      ownerUnread = { total: 0, by_user: {} };
+      renderOwnerUnreadBadges();
+      if (isOwner) {
+        void refreshOwnerUnread();
+        ownerUnreadTimer = window.setInterval(refreshOwnerUnread, 20000);
+      }
+    }
     notificationEmail?.setAccount(user, client);
     updateAuthButtons();
     guest.hidden = Boolean(user);
@@ -1571,6 +1654,7 @@
       more.hidden = result.data.length < pageSize;
       drawThreads();
       notice(threadStatus, threads.size ? "" : "Обращений пока нет.");
+      void markVisibleOwnerThreadsRead(result.data.map((thread) => thread.id));
       return true;
     } catch {
       if (request === inboxRequest) notice(threadStatus, "Не удалось загрузить обращения. Попробуйте обновить список.", true);
@@ -1622,7 +1706,7 @@
         if (!ownerSettings || event === "SIGNED_OUT") setTimeout(() => setViewer(session), 0);
       });
       if (ownerSettings) {
-        const result = await ownerSettings.completeSignIn(client, openOwnerUser);
+        const result = await ownerSettings.completeSignIn(client, openOwnerUser, renderOwnerUnreadBadges);
         if (result.message) notice(authStatus, result.message, true);
         else if (result.session) {
           openOwnerDirectory = result.loadDirectory;

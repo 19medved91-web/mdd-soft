@@ -44,7 +44,7 @@
     return message ? `${message} Код ошибки — ${code}.` : unknownSignInError;
   }
 
-  function showUserDirectory(client, openOwnerUser) {
+  function showUserDirectory(client, openOwnerUser, onDirectoryChanged) {
     const panel = document.querySelector("[data-owner-user-directory]");
     if (!panel) return;
     const directoryTitle = panel.querySelector("summary");
@@ -53,18 +53,21 @@
     const list = panel.querySelector("[data-owner-directory-list]");
     const status = panel.querySelector("[data-owner-directory-status]");
     const more = panel.querySelector("[data-owner-directory-more]");
+    const periods = [...panel.querySelectorAll("[data-owner-directory-period]")];
     const buckets = ["medved-screenshots", "medved-fund-qr"];
     const providerNames = new Map([
       ["email", "Электронная почта"],
       ["vk", "VK ID"],
       ["github", "GitHub"],
     ]);
-    const dateFormat = new Intl.DateTimeFormat("ru-RU", { dateStyle: "medium" });
+    const dateFormat = new Intl.DateTimeFormat("ru-RU", { dateStyle: "medium", timeStyle: "short" });
     const pageSize = 25;
     let active = true;
     let busy = false;
     let loaded = false;
     let legacy = false;
+    let recent = false;
+    let blocksAvailable = true;
     let cursor = null;
     let filter = "";
 
@@ -79,8 +82,14 @@
       status.toggleAttribute("data-error", error);
     }
 
+    function setBusy(value) {
+      busy = more.disabled = value;
+      periods.forEach((button) => { button.disabled = value; });
+    }
+
     async function readAccounts() {
-      const params = { p_search: filter, p_after: cursor };
+      const params = { p_search: filter, p_after: cursor?.user_id ?? null };
+      if (recent) return rpc("medved_owner_recent_users", { ...params, p_after_created_at: cursor?.created_at ?? null });
       if (!legacy) {
         try {
           return await rpc("medved_owner_user_directory", params);
@@ -98,7 +107,7 @@
 
     async function load(append = false) {
       if (!active || busy) return;
-      busy = more.disabled = true;
+      setBusy(true);
       if (!append) {
         cursor = null;
         filter = search.elements.query.value.trim();
@@ -109,25 +118,47 @@
       try {
         const accounts = await readAccounts();
         if (!active) return;
-        for (const account of accounts) list.append(accountCard(account));
-        cursor = accounts.at(-1)?.user_id ?? cursor;
+        const blocks = new Map();
+        let blockReadFailed = false;
+        if (accounts.length && blocksAvailable) {
+          try {
+            const rows = await rpc("medved_owner_user_blocks", { p_user_ids: accounts.map((account) => account.user_id) });
+            for (const row of rows) blocks.set(row.user_id, row);
+          } catch (error) {
+            if (error?.code === "PGRST202") blocksAvailable = false;
+            else blockReadFailed = true;
+          }
+        }
+        if (!active) return;
+        for (const account of accounts) list.append(accountCard(account, blocks.get(account.user_id)));
+        cursor = accounts.at(-1) ?? cursor;
         more.hidden = accounts.length < pageSize;
         loaded = true;
-        notice(legacy ? "Для полного списка пользователей примените миграцию 202612150007."
-          : list.children.length ? "" : "Аккаунты не найдены.");
-      } catch {
-        if (active) notice("Не удалось загрузить список аккаунтов. Попробуйте ещё раз.", true);
+        onDirectoryChanged?.();
+        if (blockReadFailed) notice("Список загружен. Не удалось проверить блокировки.", true);
+        else if (!recent && legacy) notice("Для полного списка пользователей примените миграцию 202612150007.");
+        else notice(list.children.length ? "" : recent && !filter ? "За последний час регистраций не было." : "Аккаунты не найдены.");
+      } catch (error) {
+        if (active) notice(recent && error?.code === "PGRST202"
+          ? "Для фильтра по последнему часу примените миграцию 202612150008."
+          : "Не удалось загрузить список аккаунтов. Попробуйте ещё раз.", true);
       } finally {
-        busy = more.disabled = false;
+        setBusy(false);
       }
     }
 
-    function accountCard(account) {
+    function accountCard(account, block) {
       const article = document.createElement("article");
       article.className = "support-thread";
       const heading = document.createElement("h4");
       const accountName = account.email || account.display_name || account.user_id;
       heading.textContent = accountName;
+      const unread = document.createElement("span");
+      unread.className = "owner-unread-count";
+      unread.dataset.ownerUnreadId = account.user_id;
+      unread.setAttribute("role", "img");
+      unread.hidden = true;
+      heading.append(unread);
       article.append(heading);
       if (account.display_name && account.display_name !== accountName) {
         const name = document.createElement("p");
@@ -145,7 +176,16 @@
       metadata.textContent = details.join(" · ");
       article.append(metadata);
       const canRemove = account.can_remove === true && account.provider === "email" && Boolean(account.email);
-      if (!openOwnerUser && !canRemove) return article;
+      const canBlock = block?.can_block === true && !account.removal_pending;
+      let blockState;
+      if (block) {
+        blockState = document.createElement("p");
+        blockState.className = "support-thread-meta";
+        blockState.textContent = "Аккаунт заблокирован";
+        blockState.hidden = block.blocked !== true;
+        article.append(blockState);
+      }
+      if (!openOwnerUser && !canRemove && !canBlock) return article;
 
       const actions = document.createElement("div");
       actions.className = "support-thread-actions";
@@ -158,6 +198,7 @@
         history.addEventListener("click", () => { if (active && !busy) openOwnerUser(account); });
         actions.append(history);
       }
+      if (canBlock) addBlockAction(account, block.blocked === true, blockState, actions);
       if (!canRemove) return article;
       const button = document.createElement("button");
       button.type = "button";
@@ -165,7 +206,8 @@
       button.textContent = account.removal_pending ? "Завершить удаление" : "Удалить аккаунт";
       button.addEventListener("click", async () => {
         if (!active || busy || !window.confirm(`Удалить аккаунт ${account.email}? Будут удалены его обращения, ответы, скриншоты и заявки со сборами. Восстановить их будет нельзя.`)) return;
-        busy = more.disabled = button.disabled = true;
+        setBusy(true);
+        button.disabled = true;
         notice("Удаляем аккаунт…");
         try {
           const args = { p_user_id: account.user_id };
@@ -190,22 +232,65 @@
           await rpc("medved_finish_site_email_removal", args);
           if (!active) return;
           article.remove();
+          onDirectoryChanged?.();
           notice("Аккаунт удалён.");
           document.querySelector("[data-refresh-threads]")?.click();
         } catch {
           if (active) notice("Удаление не завершилось. Повторите попытку для этого аккаунта.", true);
         } finally {
-          busy = more.disabled = button.disabled = false;
+          setBusy(false);
+          button.disabled = false;
         }
       });
       actions.append(button);
       return article;
     }
 
+    function addBlockAction(account, blocked, state, actions) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "button button-small button-outline";
+      function render() {
+        state.hidden = !blocked;
+        button.textContent = blocked ? "Разблокировать" : "Заблокировать";
+      }
+      render();
+      button.addEventListener("click", async () => {
+        if (!active || busy) return;
+        setBusy(true);
+        button.disabled = true;
+        try {
+          const result = await rpc("medved_owner_set_user_block", { p_user_id: account.user_id, p_blocked: !blocked });
+          if (!active) return;
+          if (typeof result !== "boolean") throw new Error("Missing account block state");
+          blocked = result;
+          render();
+          notice(blocked ? "Аккаунт заблокирован." : "Аккаунт разблокирован.");
+        } catch {
+          if (active) notice("Не удалось изменить блокировку. Попробуйте ещё раз.", true);
+        } finally {
+          setBusy(false);
+          button.disabled = false;
+        }
+      });
+      actions.append(button);
+    }
+
     function loadDirectory() {
-      if (panel.open && !loaded && !panel.closest("[hidden]")) return load();
+      if (panel.open && (!loaded || recent) && !panel.closest("[hidden]")) return load();
     }
     panel.addEventListener("toggle", () => { void loadDirectory(); });
+    periods.forEach((button) => button.addEventListener("click", () => {
+      if (!active || busy) return;
+      recent = button.dataset.ownerDirectoryPeriod === "hour";
+      for (const period of periods) {
+        const selected = period === button;
+        period.setAttribute("aria-pressed", String(selected));
+        period.classList.toggle("button-solid", selected);
+        period.classList.toggle("button-outline", !selected);
+      }
+      void load();
+    }));
     search.addEventListener("submit", (event) => { event.preventDefault(); void load(); });
     more.addEventListener("click", () => void load(true));
     client.auth.onAuthStateChange((event) => {
@@ -264,7 +349,7 @@
       if (error) throw error;
     },
 
-    async completeSignIn(client, openOwnerUser) {
+    async completeSignIn(client, openOwnerUser, onDirectoryChanged) {
       if (!redirectTo) return {};
       const url = new URL(window.location.href);
       const params = url.searchParams;
@@ -295,7 +380,7 @@
         await client.auth.signOut({ scope: "local" }).catch(() => {});
         return { message: role.error ? "Не удалось проверить доступ. Попробуйте ещё раз." : "Вход доступен только владельцу проекта." };
       }
-      const loadDirectory = showUserDirectory(client, openOwnerUser);
+      const loadDirectory = showUserDirectory(client, openOwnerUser, onDirectoryChanged);
       return { session: data.session, loadDirectory };
     },
   };
