@@ -78,6 +78,12 @@
   const deviceHistory = document.querySelector("[data-device-history]");
   const ownerTabList = document.querySelector("[data-owner-tabs]");
   const ownerTabs = [...(ownerTabList?.querySelectorAll('[role="tab"]') ?? [])];
+  const ownerPeopleView = document.querySelector("[data-owner-people-view]");
+  const ownerPeopleList = document.querySelector("[data-owner-people]");
+  const ownerPeopleStatus = document.querySelector("[data-owner-people-status]");
+  const ownerPeopleMore = document.querySelector("[data-owner-people-more]");
+  const ownerThreadView = document.querySelector("[data-owner-thread-view]");
+  const ownerThreadPerson = document.querySelector("[data-owner-thread-person]");
   const ownerFeatured = document.querySelector("[data-owner-featured]");
   const ownerFeaturedList = ownerFeatured?.querySelector("[data-owner-featured-list]");
   const ownerFeaturedStatus = ownerFeatured?.querySelector("[data-owner-featured-status]");
@@ -109,6 +115,8 @@
   const maxFundQrSize = 1024 * 1024;
   const pageSize = 25;
   const threads = new Map();
+  const ownerPeople = new Map();
+  const ownerProfiles = new Map();
   const featuredByProduct = new Map(featuredCampaigns.map(campaign => [dnsProductId(campaign.dns_url), campaign]));
   let completedCampaigns = new Set();
   const imageUrls = new Set();
@@ -126,6 +134,12 @@
   let nextOffset = 0;
   let nextPreviewTicketId = 1;
   let inboxRequest = 0;
+  let ownerPeopleRequest = 0;
+  let nextOwnerPeopleOffset = 0;
+  let ownerDirectoryPageRead = false;
+  let ownerDirectoryComplete = false;
+  let selectedOwnerPerson = null;
+  let openOwnerDirectory;
   let deviceRequest = 0;
   let legacyDeviceRequests = false;
   let featuredLoading = false;
@@ -639,6 +653,7 @@
     }
     if (refresh) refresh.hidden = activePanel !== "owner-threads-panel";
     if (activePanel === ownerFeatured?.id) void loadOwnerFeaturedDevices();
+    if (activePanel === "owner-users-panel") openOwnerDirectory?.();
   }
 
   ownerTabs.forEach((tab, index) => {
@@ -650,6 +665,115 @@
       event.preventDefault();
       ownerTabs[target].focus();
     });
+  });
+
+  function ownerPersonName(person) {
+    return person.display_name || person.email || (person.vk_id ? `VK ID ${person.vk_id}` : `Пользователь …${person.user_id.slice(-8)}`);
+  }
+
+  async function lookupOwnerProfiles(ids, request) {
+    if (ownerDirectoryComplete) return;
+    async function readDirectory(search) {
+      try {
+        const { data, error } = await client.rpc("medved_owner_user_directory", { p_search: search, p_after: null });
+        return !error && Array.isArray(data) ? data : null;
+      } catch {
+        return null;
+      }
+    }
+    if (!ownerDirectoryPageRead) {
+      const accounts = await readDirectory("");
+      if (request !== ownerPeopleRequest || !accounts) return;
+      for (const account of accounts) ownerProfiles.set(account.user_id, account);
+      ownerDirectoryPageRead = true;
+      ownerDirectoryComplete = accounts.length < pageSize;
+    }
+    if (ownerDirectoryComplete) return;
+    const missing = ids.filter((id) => !ownerProfiles.has(id));
+    for (let offset = 0; offset < missing.length; offset += 5) {
+      if (request !== ownerPeopleRequest) return;
+      const group = missing.slice(offset, offset + 5);
+      const matches = await Promise.all(group.map(readDirectory));
+      if (request !== ownerPeopleRequest) return;
+      group.forEach((id, index) => {
+        const account = matches[index]?.find((row) => row.user_id === id);
+        if (account) ownerProfiles.set(id, account);
+      });
+    }
+  }
+
+  async function loadOwnerPeople(append = false) {
+    if (!ownerPeopleList || !isOwner) return;
+    const request = ++ownerPeopleRequest;
+    const offset = append ? nextOwnerPeopleOffset : 0;
+    ownerPeopleMore.disabled = true;
+    notice(ownerPeopleStatus, "Загружаем авторов обращений…");
+    try {
+      const { data, error } = await client.from("medved_threads").select("user_id,created_at")
+        .order("created_at", { ascending: false }).order("id", { ascending: false })
+        .range(offset, offset + pageSize - 1);
+      if (request !== ownerPeopleRequest) return;
+      if (error || !Array.isArray(data)) throw error ?? new Error("Unavailable thread authors");
+      if (!append) ownerPeople.clear();
+      for (const thread of data) {
+        if (thread.user_id && !ownerPeople.has(thread.user_id)) ownerPeople.set(thread.user_id, thread.created_at);
+      }
+      if (ownerPeople.size) await lookupOwnerProfiles([...new Set(data.map((thread) => thread.user_id).filter(Boolean))], request);
+      if (request !== ownerPeopleRequest) return;
+      nextOwnerPeopleOffset = offset + data.length;
+      ownerPeopleMore.hidden = data.length < pageSize;
+      ownerPeopleList.replaceChildren(...[...ownerPeople].map(([id, lastThread]) => {
+        const person = ownerProfiles.get(id) ?? { user_id: id };
+        const title = ownerPersonName(person);
+        const card = node("article", "support-thread");
+        const details = [person.email && person.email !== title ? person.email : null,
+          lastThread ? `Последнее обращение ${dateFormat.format(new Date(lastThread))}` : null].filter(Boolean);
+        const actions = node("div", "support-thread-actions");
+        const button = node("button", "button button-small button-outline", "Открыть обращения");
+        button.type = "button";
+        button.dataset.ownerPerson = id;
+        button.setAttribute("aria-label", `Открыть обращения пользователя ${title}`);
+        button.addEventListener("click", () => openOwnerUser(person));
+        actions.append(button);
+        card.append(node("h4", "", title), node("p", "support-thread-meta", details.join(" · ")), actions);
+        return card;
+      }));
+      notice(ownerPeopleStatus, ownerPeople.size ? "" : "Обращений пока нет.");
+    } catch {
+      if (request === ownerPeopleRequest) notice(ownerPeopleStatus, "Не удалось загрузить авторов. Нажмите «Обновить».", true);
+    } finally {
+      if (request === ownerPeopleRequest) ownerPeopleMore.disabled = false;
+    }
+  }
+
+  function openOwnerUser(person) {
+    if (!isOwner || !ownerThreadView || typeof person?.user_id !== "string" || !person.user_id) return;
+    selectedOwnerPerson = person;
+    selectOwnerTab(ownerTabs[0]);
+    ownerPeopleView.hidden = true;
+    ownerThreadView.hidden = false;
+    ownerThreadPerson.textContent = ownerPersonName(person);
+    ownerThreadPerson.focus();
+    threads.clear();
+    clearImages();
+    threadList.replaceChildren();
+    more.hidden = true;
+    void loadThreads();
+  }
+
+  ownerPeopleMore?.addEventListener("click", () => void loadOwnerPeople(true));
+  document.querySelector("[data-owner-thread-back]")?.addEventListener("click", () => {
+    const personId = selectedOwnerPerson?.user_id;
+    selectedOwnerPerson = null;
+    inboxRequest++;
+    ownerThreadView.hidden = true;
+    ownerPeopleView.hidden = false;
+    threads.clear();
+    clearImages();
+    threadList.replaceChildren();
+    const previous = [...ownerPeopleList.querySelectorAll("button")].find((button) => button.dataset.ownerPerson === personId);
+    (previous ?? ownerTabs[0])?.focus();
+    if (!ownerPeople.size) void loadOwnerPeople();
   });
 
   function setViewer(session, ownerAuthorized = false) {
@@ -672,11 +796,25 @@
       if (!user) resetTicketForm(form);
     }
     inboxRequest++;
+    ownerPeopleRequest++;
     nextOffset = 0;
     threads.clear();
     clearImages();
     threadList.replaceChildren();
     more.hidden = true;
+    if (ownerPeopleView) {
+      selectedOwnerPerson = null;
+      ownerPeopleView.hidden = false;
+      ownerThreadView.hidden = true;
+      ownerPeople.clear();
+      ownerProfiles.clear();
+      ownerDirectoryPageRead = ownerDirectoryComplete = false;
+      nextOwnerPeopleOffset = 0;
+      ownerPeopleList.replaceChildren();
+      ownerPeopleMore.hidden = true;
+      notice(ownerPeopleStatus, "");
+    }
+    if (!user) openOwnerDirectory = undefined;
     if (ownerFeatured) {
       ownerFeaturedList.replaceChildren();
       notice(ownerFeaturedStatus, "");
@@ -690,7 +828,8 @@
         else if (ownerFeatured.open) void loadOwnerFeaturedDevices();
       }
     }
-    if (user) void loadThreads();
+    if (user && ownerPeopleView) void loadOwnerPeople();
+    else if (user) void loadThreads();
   }
 
   if (ticketForm) {
@@ -1388,17 +1527,21 @@
     threadList.replaceChildren(...cards);
   }
 
-  async function readThreads(offset) {
+  async function readThreads(offset, authorId) {
     const fields = "id,kind,title,body,created_at,attachment_path,device_category,dns_url,manual_fund_goal,raised_amount,fund_qr_path,medved_replies(body,created_at,author_name)";
-    const query = (select) => client.from("medved_threads").select(select)
-      .order("created_at", { ascending: false }).order("id", { ascending: false })
-      .range(offset, offset + pageSize - 1);
+    const query = (select) => {
+      const rows = client.from("medved_threads").select(select);
+      const scopedRows = authorId ? rows.eq("user_id", authorId) : rows;
+      return scopedRows.order("created_at", { ascending: false }).order("id", { ascending: false })
+        .range(offset, offset + pageSize - 1);
+    };
     const result = await query(`${fields},request_status,completion_summary,completion_url`);
     return ["42703", "PGRST204"].includes(result.error?.code) ? query(fields) : result;
   }
 
   async function loadThreads(append = false) {
-    if (!viewer) return;
+    const authorId = selectedOwnerPerson?.user_id;
+    if (!viewer || (ownerPeopleView && !authorId)) return;
     const request = ++inboxRequest;
     const offset = append ? nextOffset : 0;
     const previewOwner = previewMode && viewer.id === previewOwnerId;
@@ -1409,7 +1552,7 @@
         ownerSettings ? client.rpc("medved_is_owner") : { data: previewOwner },
         previewMode
           ? { data: previewTickets.filter(ticket => previewOwner || !ticket.previewCampaign).slice(offset, offset + pageSize) }
-          : readThreads(offset),
+          : readThreads(offset, authorId),
       ]);
       if (request !== inboxRequest) return;
       if (role.error || result.error) throw role.error ?? result.error;
@@ -1437,7 +1580,10 @@
   }
 
   more.addEventListener("click", () => void loadThreads(true));
-  refresh?.addEventListener("click", () => void loadThreads());
+  refresh?.addEventListener("click", () => {
+    if (ownerPeopleView && !selectedOwnerPerson) void loadOwnerPeople();
+    else void loadThreads();
+  });
 
   async function initialize() {
     if (previewMode) {
@@ -1476,9 +1622,12 @@
         if (!ownerSettings || event === "SIGNED_OUT") setTimeout(() => setViewer(session), 0);
       });
       if (ownerSettings) {
-        const result = await ownerSettings.completeSignIn(client);
+        const result = await ownerSettings.completeSignIn(client, openOwnerUser);
         if (result.message) notice(authStatus, result.message, true);
-        else if (result.session) setViewer(result.session, true);
+        else if (result.session) {
+          openOwnerDirectory = result.loadDirectory;
+          setViewer(result.session, true);
+        }
         else if (ownerSettings.consumeLaunchRequest()) await beginOwnerSignIn();
         return;
       }

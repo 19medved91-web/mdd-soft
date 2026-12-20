@@ -44,7 +44,7 @@
     return message ? `${message} Код ошибки — ${code}.` : unknownSignInError;
   }
 
-  function showUserDirectory(client) {
+  function showUserDirectory(client, openOwnerUser) {
     const panel = document.querySelector("[data-owner-user-directory]");
     if (!panel) return;
     const directoryTitle = panel.querySelector("summary");
@@ -113,7 +113,8 @@
         cursor = accounts.at(-1)?.user_id ?? cursor;
         more.hidden = accounts.length < pageSize;
         loaded = true;
-        notice(list.children.length ? "" : "Аккаунты не найдены.");
+        notice(legacy ? "Для полного списка пользователей примените миграцию 202612150007."
+          : list.children.length ? "" : "Аккаунты не найдены.");
       } catch {
         if (active) notice("Не удалось загрузить список аккаунтов. Попробуйте ещё раз.", true);
       } finally {
@@ -143,10 +144,21 @@
       metadata.className = "support-thread-meta";
       metadata.textContent = details.join(" · ");
       article.append(metadata);
-      if (account.can_remove !== true || account.provider !== "email" || !account.email) return article;
+      const canRemove = account.can_remove === true && account.provider === "email" && Boolean(account.email);
+      if (!openOwnerUser && !canRemove) return article;
 
       const actions = document.createElement("div");
       actions.className = "support-thread-actions";
+      article.append(actions);
+      if (openOwnerUser) {
+        const history = document.createElement("button");
+        history.type = "button";
+        history.className = "button button-small button-outline";
+        history.textContent = "Обращения";
+        history.addEventListener("click", () => { if (active && !busy) openOwnerUser(account); });
+        actions.append(history);
+      }
+      if (!canRemove) return article;
       const button = document.createElement("button");
       button.type = "button";
       button.className = "button button-small button-outline";
@@ -187,11 +199,13 @@
         }
       });
       actions.append(button);
-      article.append(actions);
       return article;
     }
 
-    panel.addEventListener("toggle", () => { if (panel.open && !loaded) void load(); });
+    function loadDirectory() {
+      if (panel.open && !loaded && !panel.closest("[hidden]")) return load();
+    }
+    panel.addEventListener("toggle", () => { void loadDirectory(); });
     search.addEventListener("submit", (event) => { event.preventDefault(); void load(); });
     more.addEventListener("click", () => void load(true));
     client.auth.onAuthStateChange((event) => {
@@ -205,6 +219,7 @@
       more.hidden = true;
       notice("");
     });
+    return loadDirectory;
   }
 
   window.MedvedOwnerSettings = {
@@ -249,7 +264,7 @@
       if (error) throw error;
     },
 
-    async completeSignIn(client) {
+    async completeSignIn(client, openOwnerUser) {
       if (!redirectTo) return {};
       const url = new URL(window.location.href);
       const params = url.searchParams;
@@ -280,8 +295,8 @@
         await client.auth.signOut({ scope: "local" }).catch(() => {});
         return { message: role.error ? "Не удалось проверить доступ. Попробуйте ещё раз." : "Вход доступен только владельцу проекта." };
       }
-      showUserDirectory(client);
-      return { session: data.session };
+      const loadDirectory = showUserDirectory(client, openOwnerUser);
+      return { session: data.session, loadDirectory };
     },
   };
 })();
