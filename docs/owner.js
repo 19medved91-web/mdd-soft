@@ -67,7 +67,6 @@
     let loaded = false;
     let legacy = false;
     let recent = false;
-    let blocksAvailable = true;
     let cursor = null;
     let filter = "";
 
@@ -119,14 +118,15 @@
         const accounts = await readAccounts();
         if (!active) return;
         const blocks = new Map();
-        let blockReadFailed = false;
-        if (accounts.length && blocksAvailable) {
+        let blockError = "";
+        if (accounts.length) {
           try {
             const rows = await rpc("medved_owner_user_blocks", { p_user_ids: accounts.map((account) => account.user_id) });
             for (const row of rows) blocks.set(row.user_id, row);
           } catch (error) {
-            if (error?.code === "PGRST202") blocksAvailable = false;
-            else blockReadFailed = true;
+            blockError = error?.code === "PGRST202"
+              ? "Блокировки недоступны. Примените «Обновление кабинета.sql» в Supabase, затем снова нажмите «Найти»."
+              : "Не удалось проверить блокировки. Попробуйте обновить список.";
           }
         }
         if (!active) return;
@@ -135,9 +135,12 @@
         more.hidden = accounts.length < pageSize;
         loaded = true;
         onDirectoryChanged?.();
-        if (blockReadFailed) notice("Список загружен. Не удалось проверить блокировки.", true);
-        else if (!recent && legacy) notice("Для полного списка пользователей примените миграцию 202612150007.");
-        else notice(list.children.length ? "" : recent && !filter ? "За последний час регистраций не было." : "Аккаунты не найдены.");
+        const directoryNotice = !recent && legacy
+          ? "Сейчас показаны только аккаунты, зарегистрированные на сайте по почте."
+          : "";
+        const emptyNotice = list.children.length ? "" : recent && !filter
+          ? "За последний час регистраций не было." : "Аккаунты не найдены.";
+        notice([directoryNotice, blockError, emptyNotice].filter(Boolean).join(" "), Boolean(blockError));
       } catch (error) {
         if (active) notice(recent && error?.code === "PGRST202"
           ? "Для фильтра по последнему часу примените миграцию 202612150008."
