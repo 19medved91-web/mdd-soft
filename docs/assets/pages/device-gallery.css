@@ -1,0 +1,150 @@
+.device-gallery-intro {
+  padding-block: clamp(1.7rem, 3.8vw, 3.9rem);
+}
+
+.device-gallery-hero {
+  gap: clamp(1.35rem, 3.8vw, 4rem);
+}
+
+.device-gallery-overview figcaption {
+  margin-top: .55rem;
+  color: var(--muted);
+  font-size: .85rem;
+}
+
+.device-gallery-shot {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--panel-deep);
+  cursor: zoom-in;
+}
+
+.device-gallery-overview .device-gallery-shot {
+  box-shadow: 0 1.1rem 2.8rem var(--shadow);
+}
+
+.device-gallery-shot img {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  object-position: center top;
+}
+
+.device-gallery-shot:hover,
+.device-gallery-shot:focus-visible {
+  border-color: var(--accent);
+}
+
+.device-gallery-zoom {
+  position: absolute;
+  right: .65rem;
+  bottom: .65rem;
+  padding: .3rem .6rem;
+  border: 1px solid var(--line);
+  border-radius: .6rem;
+  background: var(--panel);
+  color: var(--ink);
+  font-size: .78rem;
+  font-weight: 580;
+  line-height: 1.4;
+  box-shadow: 0 .2rem .7rem var(--shadow);
+}
+
+.device-gallery-card {
+  padding: .55rem;
+}
+
+.device-gallery-card .device-gallery-shot {
+  border-radius: calc(var(--radius) - .55rem);
+}
+
+.device-gallery-card-copy {
+  padding: .8rem clamp(.55rem, 1.45vw, 1.2rem) 1rem;
+}
+
+.device-gallery-card-copy h3 a {
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: .2em;
+  text-decoration-color: var(--line);
+}
+
+.device-gallery-card-copy h3 a:hover,
+.device-gallery-card-copy h3 a:focus-visible {
+  text-decoration-color: currentColor;
+}
+
+.device-gallery-card-copy p {
+  margin-top: .3rem;
+}
+
+html:has(.device-gallery-viewer[open]) {
+  overflow: hidden;
+}
+
+.device-gallery-viewer {
+  width: min(96vw, 94rem);
+  max-width: none;
+  max-height: 96dvh;
+  padding: clamp(.55rem, 1.7vw, 1.25rem);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--panel);
+  color: var(--ink);
+}
+
+.device-gallery-viewer::backdrop {
+  background: #100e0bea;
+}
+
+.device-gallery-viewer-bar,
+.device-gallery-viewer-controls {
+  display: flex;
+  align-items: center;
+  gap: .55rem;
+}
+
+.device-gallery-viewer-bar {
+  justify-content: space-between;
+  margin-bottom: .65rem;
+}
+
+.device-gallery-viewer-bar h2 {
+  font-size: clamp(.89rem, 2.3vw, 1.2rem);
+}
+
+.device-gallery-viewer-image {
+  width: 100%;
+  height: min(68dvh, 55vw);
+  max-height: 56rem;
+  object-fit: contain;
+  border-radius: .65rem;
+  background: var(--panel-deep);
+}
+
+.device-gallery-viewer-controls {
+  justify-content: center;
+  flex-wrap: wrap;
+  margin-top: .65rem;
+}
+
+.device-gallery-viewer-controls [data-gallery-position] {
+  min-width: 2.8rem;
+  text-align: center;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.device-gallery-viewer-controls .text-link {
+  margin: 0 0 0 .25rem;
+  font-size: .86rem;
+}
+
+@media (max-width: 56rem) {
+  .device-gallery-hero .secondary-copy h1 {
+    max-width: 21ch;
+  }
+}

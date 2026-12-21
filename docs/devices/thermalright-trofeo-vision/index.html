@@ -11,10 +11,12 @@
   <link rel="stylesheet" href="../../styles.css">
   <link rel="stylesheet" href="../../assets/pages/pages.css">
   <link rel="stylesheet" href="../../assets/cookie-notice.css">
+  <link rel="stylesheet" href="../../assets/pages/device-gallery.css">
   <script src="../../assets/analytics-config.js" defer></script>
   <script src="../../assets/site-analytics.js" defer></script>
   <script src="../../assets/cookie-notice.js" defer></script>
   <script defer src="../../assets/pages/theme.js"></script>
+  <script defer src="../../assets/pages/device-gallery.js"></script>
 </head>
 <body>
   <a class="skip-link" href="#main">Перейти к содержанию</a>
@@ -58,23 +60,24 @@
     </div>
   </header>
   <main class="secondary-page" id="main" tabindex="-1">
-    <section class="secondary-intro shell">
+    <section class="secondary-intro shell device-gallery-intro" aria-labelledby="page-title">
       <a class="text-link secondary-back" href="../../index.html#devices">Все устройства</a>
-      <div class="secondary-split">
+      <div class="secondary-split device-gallery-hero">
         <div class="secondary-copy">
-          <h1>Софт для экрана Thermalright Trofeo Vision 6,86″</h1>
+          <h1 id="page-title">Экран Thermalright Trofeo Vision 6,86″</h1>
           <p>Центр управления МЕДВЕДЬ для Windows выводит часы, показатели ПК и визуализацию музыки на USB-панель с разрешением 1280 × 480.</p>
           <div class="secondary-actions">
             <a class="button button-solid" href="../../demo/index.html?device=trofeo">Веб-демо Trofeo Vision</a>
-            <a class="button button-outline" href="../../index.html#help">Как подключить панель</a>
+            <a class="button button-outline" href="../../index.html#requests">Предложить устройство</a>
+            <a class="text-link" href="../../index.html#help">Как подключить панель</a>
           </div>
         </div>
-        <figure class="secondary-screen">
-          <img src="../../assets/screens/panel/designer.png"
-            data-dark-src="../../assets/screens/panel/designer.png"
-            data-light-src="../../assets/screens/panel/designer-light.png"
-            width="1600" height="900" loading="eager" decoding="async" alt="Конструктор экранов Thermalright Trofeo Vision">
-          <figcaption>Конструктор экранов Thermalright Trofeo Vision</figcaption>
+        <figure class="device-gallery-overview">
+          <a class="device-gallery-shot" href="../../assets/screens/panel/device.png" data-gallery-shot="Thermalright Trofeo Vision · Устройство" aria-label="Увеличить стартовый экран Thermalright Trofeo Vision">
+            <img src="../../assets/screens/panel/device.png" data-dark-src="../../assets/screens/panel/device.png" data-light-src="../../assets/screens/panel/device-light.png" width="3840" height="2160" alt="Стартовый экран Thermalright Trofeo Vision в Центре управления МЕДВЕДЬ" fetchpriority="high">
+            <span class="device-gallery-zoom" aria-hidden="true">Увеличить</span>
+          </a>
+          <figcaption>Стартовый экран Thermalright Trofeo Vision</figcaption>
         </figure>
       </div>
     </section>
@@ -82,9 +85,36 @@
       <div class="shell">
         <h2>Что можно настроить</h2>
         <div class="secondary-grid">
-          <article class="info-card"><h3>Темы и системные показатели</h3><p>Выберите готовый экран или выведите нужные значения из системы.</p></article>
-          <article class="info-card"><h3>Конструктор со слоями</h3><p>Разместите элементы, настройте фон из изображения, GIF или видео и проверьте результат в предпросмотре.</p></article>
-          <article class="info-card"><h3>Музыкальные эффекты</h3><p>Выберите отдельную визуализацию или повторите эффект клавиатуры либо мыши.</p></article>
+          <article class="info-card device-gallery-card">
+            <a class="device-gallery-shot" href="../../assets/screens/panel/display.png" data-gallery-shot="Thermalright Trofeo Vision · Темы и показатели ПК" aria-label="Увеличить экран с системными показателями Thermalright Trofeo Vision">
+              <img src="../../assets/screens/panel/display.png" data-dark-src="../../assets/screens/panel/display.png" data-light-src="../../assets/screens/panel/display-light.png" width="1600" height="900" alt="Предпросмотр температуры и загрузки компонентов ПК на дисплее Trofeo Vision" loading="lazy" decoding="async">
+              <span class="device-gallery-zoom" aria-hidden="true">Увеличить</span>
+            </a>
+            <div class="device-gallery-card-copy">
+              <h3>Темы и системные показатели</h3>
+              <p>Выберите готовый экран или выведите нужные значения из системы.</p>
+            </div>
+          </article>
+          <article class="info-card device-gallery-card">
+            <a class="device-gallery-shot" href="../../assets/screens/panel/designer.png" data-gallery-shot="Thermalright Trofeo Vision · Конструктор экрана" aria-label="Увеличить конструктор экрана Thermalright Trofeo Vision">
+              <img src="../../assets/screens/panel/designer.png" data-dark-src="../../assets/screens/panel/designer.png" data-light-src="../../assets/screens/panel/designer-light.png" width="1600" height="900" alt="Редактор экрана Thermalright Trofeo Vision со слоями и предпросмотром" loading="lazy" decoding="async">
+              <span class="device-gallery-zoom" aria-hidden="true">Увеличить</span>
+            </a>
+            <div class="device-gallery-card-copy">
+              <h3>Конструктор со слоями</h3>
+              <p>Разместите элементы, настройте фон из изображения, GIF или видео и проверьте результат в предпросмотре.</p>
+            </div>
+          </article>
+          <article class="info-card device-gallery-card">
+            <a class="device-gallery-shot" href="../../assets/screens/panel/music.png" data-gallery-shot="Thermalright Trofeo Vision · Музыкальные эффекты" aria-label="Увеличить настройки музыкальных эффектов Thermalright Trofeo Vision">
+              <img src="../../assets/screens/panel/music.png" data-dark-src="../../assets/screens/panel/music.png" data-light-src="../../assets/screens/panel/music-light.png" width="1600" height="900" alt="Музыкальная визуализация Trofeo Vision в Центре управления" loading="lazy" decoding="async">
+              <span class="device-gallery-zoom" aria-hidden="true">Увеличить</span>
+            </a>
+            <div class="device-gallery-card-copy">
+              <h3>Музыкальные эффекты</h3>
+              <p>Выберите отдельную визуализацию или повторите эффект клавиатуры либо мыши.</p>
+            </div>
+          </article>
         </div>
       </div>
     </section>
@@ -108,6 +138,19 @@
         <li><a href="../dark-project-hs5-v2/index.html">Dark Project HS5 v2</a></li>
       </ul>
     </nav>
+    <dialog class="device-gallery-viewer" aria-label="Просмотр скриншотов Центра управления" data-gallery-viewer>
+      <div class="device-gallery-viewer-bar">
+        <h2 data-gallery-caption aria-live="polite"></h2>
+        <button class="button button-small button-outline" type="button" data-gallery-close autofocus>Закрыть</button>
+      </div>
+      <img class="device-gallery-viewer-image" data-gallery-image alt="">
+      <div class="device-gallery-viewer-controls">
+        <button class="button button-small button-outline" type="button" aria-label="Предыдущий скриншот" data-gallery-previous>←</button>
+        <span data-gallery-position></span>
+        <button class="button button-small button-outline" type="button" aria-label="Следующий скриншот" data-gallery-next>→</button>
+        <a class="text-link" data-gallery-original href="../../assets/screens/panel/device.png" target="_blank" rel="noopener">Открыть оригинал</a>
+      </div>
+    </dialog>
   </main>
   <footer class="site-footer">
     <div class="shell footer-layout">
